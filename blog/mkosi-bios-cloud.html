@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
+        <title> Adding BIOS and Other Architecture support for debian-cloud-mkosi </title>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
+        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
+        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
+        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
+
+
+
+    <meta name="tags" content="debian" />
+    <meta name="tags" content="cloud" />
+    <meta name="tags" content="mkosi" />
+    <meta name="tags" content="vm images" />
+    <meta name="tags" content="bios" />
+</head>
+
+<body>
+    <div id="header" class="body">
+        <div id="navigation">
+ | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
+          | <a href="https://copyninja.in/contact">Contact</a> |
+          | <a href="https://copyninja.in/categories.html">Categories</a> |
+          | <a href="https://copyninja.in/tags.html">Tags</a> |
+      </div>
+<h1><a href="https://copyninja.in/blog/mkosi-bios-cloud.html">Adding BIOS and Other Architecture support for debian-cloud-mkosi</a></h1>
+  </div>
+  <div id="content">
+<section id="content" class="body">
+  <footer class="post-info">
+     <p> Posted on Nov 29, 2026
+ By copyninja
+ under development
+     </p>
+    </abbr>
+  </footer><!-- /.post-info -->
+  <div class="entry-content">
+    <p>In my previous <a class="reference external" href="https://copyninja.in/blog/debian-cloud-mkosi.html">blog post</a>
+I mentioned that the tooling was mostly interested in using UEFI based images
+only and hence did not consider supporting legacy BIOS based boot. I received a
+mail from <em>Noah Meyerhans</em>, member of Debian Cloud team about an open <a class="reference external" href="https://salsa.debian.org/cloud-team/debian-cloud-images/-/merge_requests/495">merge
+request</a>
+adding mkosi build support for Debian Cloud Images. The merge request does not
+completely replace entire image build process using mkosi, it only replaces
+rootfs build with mkosi. The reason which I grasped from the MR on why not full
+replace were</p>
+<ol class="arabic simple">
+<li><em>mkosi</em> does not support bootloader installation for all architectures we need.</li>
+<li><em>mkosi</em> uses <tt class="docutils literal"><span class="pre">systemd-repart</span></tt> to partition and populate disk images, but it
+does not support our partition layouts.</li>
+<li><em>mkosi</em> does not support our <tt class="docutils literal">/boot</tt> hierarchy (e.g. the UEFI system
+partition is mounted on <tt class="docutils literal">/efi</tt>).</li>
+<li><em>mkosi</em> generates GRUB configuration itself, and it doesn't match what
+<tt class="docutils literal"><span class="pre">grub-mkconfig</span></tt> produces.</li>
+</ol>
+<p>I got curious about these reasons and dug into them with <tt class="docutils literal">agy</tt> to see if they
+were actually blockers for <em>mkosi</em>. Here is what I found:</p>
+<div class="section" id="partition-layout-with-slots">
+<h2>Partition Layout with Slots</h2>
+<p>Debian Cloud Images use slot-based partitioning where <tt class="docutils literal">p1</tt> is always the root
+partition, while <tt class="docutils literal">p14</tt> and <tt class="docutils literal">p15</tt> hold the BIOS boot and EFI partitions. The
+main reason this exists is backwards compatibility: if existing users or scripts
+hardcode <tt class="docutils literal">/dev/sda1</tt> or <tt class="docutils literal">/dev/vda1</tt> as root, moving root to <tt class="docutils literal">p2</tt> or <tt class="docutils literal">p3</tt>
+would break them. Technically, neither <tt class="docutils literal">growpart</tt>/<tt class="docutils literal">growfs</tt> nor modern cloud
+platforms require root to be <tt class="docutils literal">p1</tt> — as long as root is physically the last
+partition on disk (e.g. <tt class="docutils literal">p3</tt> after boot and EFI), it grows just fine. I'm
+still open to hearing if there is another reason this layout must be kept.</p>
+<p>That said, it is true that <tt class="docutils literal"><span class="pre">systemd-repart</span></tt> does not support arbitrary
+out-of-order slot numbers (<tt class="docutils literal">p14</tt>/<tt class="docutils literal">p15</tt> before <tt class="docutils literal">p1</tt>), since it follows the
+<a class="reference external" href="https://uapi-group.org/specifications/specs/discoverable_partitions_specification/">Discoverable Partitions Specification</a>
+and assigns partitions sequentially.</p>
+</div>
+<div class="section" id="bootloader-installation-for-all-architectures">
+<h2>Bootloader Installation for All Architectures</h2>
+<p>Debian supports several architectures beyond x86_64 and arm64 where UEFI is not
+the standard, notably <tt class="docutils literal">ppc64el</tt> and <tt class="docutils literal">s390x</tt>. However, it is not quite true
+that <em>mkosi</em> cannot install bootloaders for them. With a couple of hooks and
+<tt class="docutils literal"><span class="pre">systemd-repart</span></tt> rules, we got both working cleanly.</p>
+<div class="section" id="ppc64el">
+<h3>ppc64el</h3>
+<p>OpenPOWER firmware (SLOF) looks for a PReP (PowerPC Reference Platform) GPT
+partition with no filesystem on it, and loads a raw ELF binary directly from the
+start of that partition.</p>
+<p>How we solved it:</p>
+<ol class="arabic simple">
+<li><tt class="docutils literal"><span class="pre">mkosi.postinst.d/40-ppc64el-grub.sh</span></tt> runs <tt class="docutils literal"><span class="pre">grub-mkimage</span></tt> inside the
+target rootfs (via <tt class="docutils literal"><span class="pre">qemu-user-static</span></tt>) to build <tt class="docutils literal">core.elf</tt> with the
+<tt class="docutils literal">btrfs</tt> and <tt class="docutils literal">part_gpt</tt> modules baked in, along with an embedded
+<tt class="docutils literal">load.cfg</tt> pointing to <tt class="docutils literal">/boot/grub/grub.cfg</tt> on the Btrfs <tt class="docutils literal">&#64;</tt> default
+subvolume.</li>
+<li><tt class="docutils literal">core.elf</tt> is padded to a 512-byte boundary.</li>
+<li><tt class="docutils literal"><span class="pre">systemd-repart</span></tt> creates an 8 MiB PReP partition and uses <tt class="docutils literal">CopyBlocks=</tt>
+to write <tt class="docutils literal">core.elf</tt> raw into that partition.</li>
+</ol>
+<p><em>(Separately, for the ``x86_64`` ``bios`` profile, since my host uses
+``systemd-boot`` and has no GRUB packages installed, *mkosi</em>'s <tt class="docutils literal">ToolsTree=yes</tt>
+feature pulls <tt class="docutils literal"><span class="pre">grub-pc-bin</span></tt> into an isolated build sandbox without touching
+the host.)*</p>
+</div>
+<div class="section" id="s390x">
+<h3>s390x</h3>
+<p>On <tt class="docutils literal">s390x</tt>, IBM Z firmware (IPL - Initial Program Load) has no filesystem
+drivers at all and cannot use GRUB or an ELF boot partition. Instead, the
+firmware reads a tiny IPL record from sector 0 of the disk, which points to the
+raw physical disk sectors of <tt class="docutils literal">/boot/bootmap</tt>. That file in turn lists the raw
+sector ranges for the kernel, initrd, and kernel command line so the firmware
+can load them straight into memory. This entire block map is built by <tt class="docutils literal">zipl</tt>
+from the <tt class="docutils literal"><span class="pre">s390-tools</span></tt> package.</p>
+<p>Here is how we wired it up in <em>mkosi</em>:</p>
+<ol class="arabic simple">
+<li>A small wrapper script <tt class="docutils literal"><span class="pre">/usr/local/sbin/zipl-install</span></tt> is included in the
+<tt class="docutils literal">s390x</tt> profile to mount <tt class="docutils literal">/boot</tt>, run <tt class="docutils literal">zipl <span class="pre">-V</span> <span class="pre">-c</span> /etc/zipl.conf</tt>, and
+power off.</li>
+<li><tt class="docutils literal"><span class="pre">mkosi.postinst.d/50-s390x-zipl.sh</span></tt> sets up <tt class="docutils literal">/boot/vmlinuz</tt> and
+<tt class="docutils literal">/boot/initrd.img</tt> symlinks and writes <tt class="docutils literal">/etc/zipl.conf</tt> with the kernel,
+initrd, and command-line parameters.</li>
+<li>Because <tt class="docutils literal">zipl</tt> cannot map physical blocks on Btrfs (due to CoW,
+subvolumes, and compression), <tt class="docutils literal"><span class="pre">systemd-repart</span></tt> creates a small <tt class="docutils literal">ext4</tt>
+partition for <tt class="docutils literal">/boot</tt> (<tt class="docutils literal">p1</tt>) while keeping <tt class="docutils literal">/</tt> on Btrfs (<tt class="docutils literal">p2</tt>).</li>
+<li>Finally, a <tt class="docutils literal">mkosi.postoutput</tt> script boots the generated <tt class="docutils literal">image.raw</tt> once
+in <tt class="docutils literal"><span class="pre">qemu-system-s390x</span></tt> with <tt class="docutils literal"><span class="pre">init=/usr/local/sbin/zipl-install</span></tt>. That
+runs <tt class="docutils literal">zipl</tt> on the live disk, writes <tt class="docutils literal">/boot/bootmap</tt> and the sector 0 IPL
+record, and exits cleanly.</li>
+</ol>
+<p>It took me a while to wrap my head around this whole setup, but <tt class="docutils literal">agy</tt> was
+patient enough to answer all my questions ;-).</p>
+<p>As a bonus, we also maintained seamless kernel upgrades on both <tt class="docutils literal">ppc64el</tt> and
+<tt class="docutils literal">s390x</tt> (matching standard <tt class="docutils literal"><span class="pre">debian-cloud-images</span></tt> behaviour): <tt class="docutils literal">link_in_boot
+= yes</tt> in <tt class="docutils literal"><span class="pre">/etc/kernel-img.conf</span></tt> keeps <tt class="docutils literal">/boot/vmlinux</tt> / <tt class="docutils literal">/boot/vmlinuz</tt>
+and <tt class="docutils literal">/boot/initrd.img</tt> symlinks updated on <tt class="docutils literal">apt upgrade</tt>, <tt class="docutils literal">ppc64el</tt>'s
+<tt class="docutils literal">grub.cfg</tt> boots via those symlinks, and <tt class="docutils literal">s390x</tt>'s <tt class="docutils literal">/etc/zipl.conf</tt> lets
+Debian's <tt class="docutils literal">zipl</tt> kernel hook refresh <tt class="docutils literal">/boot/bootmap</tt> automatically.</p>
+</div>
+</div>
+<div class="section" id="boot-hierarchy-and-grub-config">
+<h2><tt class="docutils literal">/boot</tt> Hierarchy and GRUB Config</h2>
+<p>Yes, <em>mkosi</em> defaults to <tt class="docutils literal">/efi</tt> instead of <tt class="docutils literal">/boot/efi</tt>, and upstream
+<tt class="docutils literal"><span class="pre">grub-install</span></tt> only auto-detects <tt class="docutils literal">/boot/efi</tt> unless <tt class="docutils literal"><span class="pre">--efi-directory</span></tt> is
+explicitly passed. Since Debian's <tt class="docutils literal">grub2</tt> maintainer script invokes
+<tt class="docutils literal"><span class="pre">grub-install</span></tt> without <tt class="docutils literal"><span class="pre">--efi-directory</span></tt>, <tt class="docutils literal"><span class="pre">grub-efi-*</span></tt> packages expect
+<tt class="docutils literal">/boot/efi</tt>. Switching UEFI images to <tt class="docutils literal"><span class="pre">systemd-boot</span></tt> + UKIs avoids this
+entirely.</p>
+<p>As for the <tt class="docutils literal"><span class="pre">grub-mkconfig</span></tt> mismatch, I didn't need to deal with it either:
+UEFI images use <tt class="docutils literal"><span class="pre">systemd-boot</span></tt> + UKIs instead of GRUB, the <tt class="docutils literal">x86_64</tt>
+hybrid <tt class="docutils literal">bios</tt> profile doesn't rely on <tt class="docutils literal"><span class="pre">/etc/default/grub.d/*.cfg</span></tt> drop-ins
+(so <em>mkosi</em>'s built-in <tt class="docutils literal">BiosBootloader=grub</tt> works fine), <tt class="docutils literal">ppc64el</tt> builds
+its own <tt class="docutils literal">grub.cfg</tt> and <tt class="docutils literal">core.elf</tt> via <tt class="docutils literal"><span class="pre">grub-mkimage</span></tt> in our postinst
+hook, and <tt class="docutils literal">s390x</tt> uses <tt class="docutils literal">zipl</tt> so GRUB is not involved at all.</p>
+</div>
+<div class="section" id="conclusion">
+<h2>Conclusion</h2>
+<p>The goal of this experiment was to see if all of these cases could be handled
+cleanly using <em>mkosi</em> itself as the disk image builder. Aside from keeping the
+legacy <tt class="docutils literal">p1</tt>/<tt class="docutils literal">p14</tt>/<tt class="docutils literal">p15</tt> slot numbering, <em>mkosi</em> handled every case —
+including a hybrid UEFI + legacy BIOS profile for <tt class="docutils literal">x86_64</tt> — and every image
+booted cleanly under <tt class="docutils literal"><span class="pre">qemu-system-*</span></tt>.</p>
+<p>I've pushed all the changes to the repository. I'm happy to hear about anything I
+missed or got wrong, and I will continue maintaining <em>debian-cloud-mkosi</em> as a
+standalone project alongside the official Debian Cloud images.</p>
+</div>
+
+  </div><!-- /.entry-content -->
+  <div id="footer">
+    <p>
+      <italic>Tagged as:
+      bios, 
+      cloud, 
+      debian, 
+      mkosi, 
+      vm images, 
+      </italic>
+    </p>
+</section>
+  </div>
+  <hr/>
+  <div id="footer">    
+    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
+  </div>
+</body>
+</html>
