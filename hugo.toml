@@ -56,7 +56,7 @@ uglyURLs = true
   ShowCodeCopyButtons = true
   ShowToc = true
   TocOpen = false
-  hideSummary = false
+  hideSummary = true
   mainSections = ["posts"]
 
   [params.homeInfoParams]
@@ -85,6 +85,12 @@ uglyURLs = true
     name = "Archives"
     url = "/archives.html"
     weight = 10
+
+  [[menu.main]]
+    identifier = "categories"
+    name = "Categories"
+    url = "/categories/"
+    weight = 15
 
   [[menu.main]]
     identifier = "tags"

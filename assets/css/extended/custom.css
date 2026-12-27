@@ -30,7 +30,12 @@ code, pre, pre code {
 }
 
 .entry-header h2 {
-  font-size: 1.35rem;
+  font-size: 1.2rem;
+}
+
+.post-entry {
+  padding: 14px 18px;
+  margin-bottom: 10px;
 }
 
 .entry-content {
