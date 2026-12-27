@@ -1,0 +1,111 @@
+baseURL = "https://copyninja.in/"
+locale = "en-us"
+title = "Random Ramblings"
+theme = "PaperMod"
+timeZone = "Asia/Kolkata"
+uglyURLs = true
+
+[pagination]
+  pagerSize = 20
+
+[permalinks]
+  [permalinks.page]
+    posts = "/blog/:slug"
+  [permalinks.term]
+    tags = "/tags/:slug"
+
+[taxonomies]
+  tag = "tags"
+  category = "categories"
+
+[outputs]
+  home = ["HTML", "RSS", "ATOM", "JSON"]
+
+[mediaTypes]
+  [mediaTypes."application/atom+xml"]
+    suffixes = ["xml"]
+
+[outputFormats]
+  [outputFormats.ATOM]
+    mediaType = "application/atom+xml"
+    baseName = "feeds/all.atom"
+    isPlainText = true
+
+[markup]
+  [markup.goldmark]
+    [markup.goldmark.renderer]
+      unsafe = true
+    [markup.goldmark.extensions]
+      [markup.goldmark.extensions.passthrough]
+        enable = true
+        [markup.goldmark.extensions.passthrough.delimiters]
+          block = [['\[', '\]'], ['$$', '$$']]
+          inline = [['\(', '\)'], ['$', '$']]
+  [markup.highlight]
+    noClasses = false
+
+[params]
+  env = "production"
+  author = "Vasudeva Kamath"
+  description = "Random thoughts shooting out of volatile mind"
+  defaultTheme = "auto"
+  ShowReadingTime = true
+  ShowShareButtons = false
+  ShowPostNavLinks = true
+  ShowBreadCrumbs = true
+  ShowCodeCopyButtons = true
+  ShowToc = true
+  TocOpen = false
+  hideSummary = false
+  mainSections = ["posts"]
+
+  [params.homeInfoParams]
+    Title = ""
+    Content = "Random thoughts shooting out of volatile mind"
+
+  [[params.socialIcons]]
+    name = "github"
+    url = "https://github.com/copyninja"
+
+  [[params.socialIcons]]
+    name = "twitter"
+    url = "https://twitter.com/copyninja_"
+
+  [[params.socialIcons]]
+    name = "linkedin"
+    url = "http://in.linkedin.com/in/kamathvasudev/"
+
+  [[params.socialIcons]]
+    name = "rss"
+    url = "/feeds/all.atom.xml"
+
+[menu]
+  [[menu.main]]
+    identifier = "archives"
+    name = "Archives"
+    url = "/archives.html"
+    weight = 10
+
+  [[menu.main]]
+    identifier = "tags"
+    name = "Tags"
+    url = "/tags/"
+    weight = 20
+
+  [[menu.main]]
+    identifier = "about"
+    name = "About"
+    url = "/about.html"
+    weight = 30
+
+  [[menu.main]]
+    identifier = "contact"
+    name = "Contact"
+    url = "/contact.html"
+    weight = 40
+
+  [[menu.main]]
+    identifier = "search"
+    name = "Search"
+    url = "/search.html"
+    weight = 50

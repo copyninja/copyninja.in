@@ -1,0 +1,52 @@
+/* Tune PaperMod typography: Inter + JetBrains Mono, crisper title hierarchy */
+body {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+code, pre, pre code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.post-title {
+  font-size: 2.25rem;
+  line-height: 1.25;
+}
+
+.post-content {
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+.post-content h1 {
+  font-size: 1.65rem;
+}
+
+.post-content h2 {
+  font-size: 1.35rem;
+}
+
+.post-content h3 {
+  font-size: 1.15rem;
+}
+
+.entry-header h2 {
+  font-size: 1.35rem;
+}
+
+.entry-content {
+  font-size: 14.5px;
+}
+
+.first-entry .entry-header h1 {
+  font-size: 1.65rem;
+}
+
+.first-entry.home-info {
+  min-height: auto;
+  margin: 12px 0 24px 0;
+}
+
+.home-info .entry-content {
+  margin: 0 0 10px 0;
+  font-size: 15px;
+}
