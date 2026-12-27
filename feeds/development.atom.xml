@@ -1,5 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
-<feed xmlns="http://www.w3.org/2005/Atom"><title>Random Ramblings - development</title><link href="https://copyninja.in/" rel="alternate"/><link href="https://copyninja.in/feeds/development.atom.xml" rel="self"/><id>https://copyninja.in/</id><updated>2026-11-29T11:50:00+05:30</updated><subtitle>Random thoughts shooting out of volatile mind</subtitle><entry><title>Adding BIOS and Other Architecture support for debian-cloud-mkosi</title><link href="https://copyninja.in/blog/mkosi-bios-cloud.html" rel="alternate"/><published>2026-11-29T11:50:00+05:30</published><updated>2026-11-29T11:50:00+05:30</updated><author><name>copyninja</name></author><id>tag:copyninja.in,2026-11-29:/blog/mkosi-bios-cloud.html</id><summary type="html">&lt;p class="first last"&gt;Brief post on why extend the mkosi based Debian cloud images with
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Random Ramblings - development</title><link href="https://copyninja.in/" rel="alternate"/><link href="https://copyninja.in/feeds/development.atom.xml" rel="self"/><id>https://copyninja.in/</id><updated>2026-12-26T17:11:00+05:30</updated><subtitle>Random thoughts shooting out of volatile mind</subtitle><entry><title>Cleaning Up debvulns 0.2.5: Fixes, Refactoring, and Heading to Debian</title><link href="https://copyninja.in/blog/debvulns-fixes-refactor.html" rel="alternate"/><published>2026-12-26T17:11:00+05:30</published><updated>2026-12-26T17:11:00+05:30</updated><author><name>copyninja</name></author><id>tag:copyninja.in,2026-12-26:/blog/debvulns-fixes-refactor.html</id><summary type="html">&lt;p class="first last"&gt;New version of debvulns 0.2.5 released with bug fixes, refactoring,
+and cleanup ahead of Debian packaging.&lt;/p&gt;
+</summary><content type="html">&lt;p&gt;In my &lt;a class="reference external" href="https://copyninja.in/blog/debvulns-needrestart.html"&gt;previous post&lt;/a&gt;, I
+mentioned that I would do a round of source analysis and refactoring before
+considering packaging &lt;em&gt;debvulns&lt;/em&gt; for Debian. This post covers the fixes and
+refactoring work that went into the 0.2.5 release.&lt;/p&gt;
+&lt;div class="section" id="how-did-i-review"&gt;
+&lt;h2&gt;How Did I Review?&lt;/h2&gt;
+&lt;p&gt;Reading AI-generated code can be painful. When I started going through the
+codebase, it felt a bit too complicated. The original code was written using
+Claude Sonnet and other open LLMs via OpenCode, so I decided to use the
+&lt;a class="reference external" href="https://egm.dev/"&gt;Elephant and Goldfish Model&lt;/a&gt; from Google to review it.
+Bringing in independent critique rather than reviewing it myself helped catch
+issues that are easy to miss as the author.&lt;/p&gt;
+&lt;/div&gt;
+&lt;div class="section" id="changes"&gt;
+&lt;h2&gt;Changes&lt;/h2&gt;
+&lt;div class="section" id="exporter-scrape-overhead-concurrency-and-shutdown"&gt;
+&lt;h3&gt;Exporter Scrape Overhead, Concurrency, and Shutdown&lt;/h3&gt;
+&lt;p&gt;The exporter was rebuilding every Prometheus gauge it exports on every scrape
+request to &lt;tt class="docutils literal"&gt;/metrics&lt;/tt&gt;. That was unnecessary because scan data is only
+refreshed once a day. The updated code caches the rendered metrics payload and
+only rebuilds it when a new &lt;tt class="docutils literal"&gt;ScanResult&lt;/tt&gt; arrives.&lt;/p&gt;
+&lt;p&gt;The exporter was also using &lt;tt class="docutils literal"&gt;TCPServer&lt;/tt&gt;, which is single-threaded. We
+switched to a subclass of &lt;tt class="docutils literal"&gt;ThreadingTCPServer&lt;/tt&gt; and registered a &lt;tt class="docutils literal"&gt;SIGTERM&lt;/tt&gt;
+handler so the server shuts down cleanly under systemd.&lt;/p&gt;
+&lt;/div&gt;
+&lt;div class="section" id="kernel-reboot-detection-false-positives"&gt;
+&lt;h3&gt;Kernel Reboot Detection False Positives&lt;/h3&gt;
+&lt;p&gt;Our original code compared the kernel package version from &lt;tt class="docutils literal"&gt;&lt;span class="pre"&gt;dpkg-query&lt;/span&gt;&lt;/tt&gt;
+against the string returned by &lt;tt class="docutils literal"&gt;platform.release()&lt;/tt&gt;. That is like comparing
+&lt;tt class="docutils literal"&gt;&lt;span class="pre"&gt;7.3.10-1&lt;/span&gt;&lt;/tt&gt; with &lt;tt class="docutils literal"&gt;&lt;span class="pre"&gt;7.3.10+deb14-amd64&lt;/span&gt;&lt;/tt&gt;, which never matches and causes a
+permanent false-positive reboot flag.&lt;/p&gt;
+&lt;p&gt;We updated the check to use &lt;tt class="docutils literal"&gt;get_running_kernel_version()&lt;/tt&gt;, which inspects
+multiple sources to resolve the exact Debian package version of the running
+kernel so it can be compared directly against &lt;tt class="docutils literal"&gt;&lt;span class="pre"&gt;dpkg-query&lt;/span&gt;&lt;/tt&gt;.&lt;/p&gt;
+&lt;/div&gt;
+&lt;div class="section" id="osv-dev-cvss-scoring-and-cache-invalidation"&gt;
+&lt;h3&gt;OSV.dev CVSS Scoring and Cache Invalidation&lt;/h3&gt;
+&lt;p&gt;We added &lt;tt class="docutils literal"&gt;osv.py&lt;/tt&gt; to catch vulnerabilities in packages installed from
+third-party repositories rather than Debian. However, it only looked for
+&lt;tt class="docutils literal"&gt;base_score&lt;/tt&gt; in the OSV.dev API response; when that field was missing, it
+fell back to a hardcoded score of &lt;tt class="docutils literal"&gt;5.0&lt;/tt&gt; (medium). The new code parses CVSS
+v3.0/v3.1 vector strings (such as
+&lt;tt class="docutils literal"&gt;CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H&lt;/tt&gt;) directly into a &lt;tt class="docutils literal"&gt;0.0–10.0&lt;/tt&gt;
+base score, giving accurate severity ratings.&lt;/p&gt;
+&lt;p&gt;Previously, the OSV.dev cache saved a plain JSON list and kept it until the
+7-day TTL expired. Now it stores the results keyed by installed non-Debian
+package names and versions, and invalidates the cache whenever a package is
+added, removed, or upgraded on the system instead of blindly waiting out the
+7-day TTL.&lt;/p&gt;
+&lt;/div&gt;
+&lt;div class="section" id="code-deduplication-and-decoupling"&gt;
+&lt;h3&gt;Code Deduplication and Decoupling&lt;/h3&gt;
+&lt;p&gt;Several parts of the scan pipeline and disk-cache helpers were duplicated and
+scattered across the codebase. Those now live in &lt;tt class="docutils literal"&gt;scanner.py&lt;/tt&gt; and are reused
+by the CLI, exporter, and MCP server.&lt;/p&gt;
+&lt;p&gt;We also fixed a few smaller issues along the way:&lt;/p&gt;
+&lt;ul class="simple"&gt;
+&lt;li&gt;An EPSS download failure in the exporter previously still reported
+&lt;tt class="docutils literal"&gt;scan_ok=True&lt;/tt&gt;; it now sets &lt;tt class="docutils literal"&gt;scan_ok=False&lt;/tt&gt; to surface the degraded
+state.&lt;/li&gt;
+&lt;li&gt;Replaced the deprecated &lt;tt class="docutils literal"&gt;asyncio.get_event_loop()&lt;/tt&gt; call with
+&lt;tt class="docutils literal"&gt;asyncio.run()&lt;/tt&gt;.&lt;/li&gt;
+&lt;li&gt;Moved &lt;tt class="docutils literal"&gt;ruff&lt;/tt&gt; out of runtime dependencies into optional &lt;tt class="docutils literal"&gt;dev&lt;/tt&gt;
+dependencies, and cleaned up lint and formatting issues across the codebase
+and test suite.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class="section" id="what-next"&gt;
+&lt;h2&gt;What Next?&lt;/h2&gt;
+&lt;p&gt;I have already filed an
+&lt;a class="reference external" href="https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1159154"&gt;ITP&lt;/a&gt; to package
+&lt;tt class="docutils literal"&gt;debvulns&lt;/tt&gt; for Debian. It is now in good shape for Debian and should target
+&lt;em&gt;Forky&lt;/em&gt;. Given the current security landscape, having this available out of the
+box should be genuinely useful for maintaining large Debian infrastructure.
+Until next time, happy hacking!&lt;/p&gt;
+&lt;/div&gt;
+</content><category term="development"/><category term="debvulns"/><category term="cli"/><category term="prometheus"/><category term="debian"/></entry><entry><title>Adding BIOS and Other Architecture support for debian-cloud-mkosi</title><link href="https://copyninja.in/blog/mkosi-bios-cloud.html" rel="alternate"/><published>2026-11-29T11:50:00+05:30</published><updated>2026-11-29T11:50:00+05:30</updated><author><name>copyninja</name></author><id>tag:copyninja.in,2026-11-29:/blog/mkosi-bios-cloud.html</id><summary type="html">&lt;p class="first last"&gt;Brief post on why extend the mkosi based Debian cloud images with
 legacy BIOS boot.&lt;/p&gt;
 </summary><content type="html">&lt;p&gt;In my previous &lt;a class="reference external" href="https://copyninja.in/blog/debian-cloud-mkosi.html"&gt;blog post&lt;/a&gt;
 I mentioned that the tooling was mostly interested in using UEFI based images
