@@ -1,253 +1,28 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Learning Notes: Debsecan MCP Server </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="generative_ai" />
-    <meta name="tags" content="debsecan" />
-    <meta name="tags" content="mcp" />
-    <meta name="tags" content="llm" />
-    <meta name="tags" content="debian" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/debsecan-mcp.html">Learning Notes: Debsecan MCP Server</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Feb 21, 2026
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>Since Generative AI is currently the most popular topic, I wanted to get my
-hands dirty and learn something new. I was learning about the Model Context
-Protocol at the time and wanted to apply it to build something simple.</p>
-<div class="section" id="idea">
-<h2>Idea</h2>
-<p>On Debian systems, we use <cite>debsecan</cite> to find vulnerabilities. However, the tool
-currently provides a simple list of vulnerabilities and packages with no
-indication of the system's security posture—meaning no criticality information
-is exposed and no executive summary is provided regarding what needs to be
-fixed. Of course, one can simply run the following to install existing fixes and
-be done with it:</p>
-<div class="highlight"><pre><span></span>apt-get<span class="w"> </span>install<span class="w"> </span><span class="k">$(</span>debsecan<span class="w"> </span>--suite<span class="w"> </span>sid<span class="w"> </span>--format<span class="w"> </span>packages<span class="w"> </span>--only-fixed<span class="k">)</span>
-</pre></div>
-<p>But this is not how things work in corporate environments; you need to provide a
-report showing the system's previous state and the actions taken to bring it to
-a safe state. It is all about metrics and reports.</p>
-<p>My goal was to use <cite>debsecan</cite> to generate a list of vulnerabilities, find more
-detailed information on them, and prioritize them as critical, high, medium, or
-low. By providing this information to an AI, I could ask it to generate an
-executive summary report detailing what needs to be addressed immediately and
-the overall security posture of the system.</p>
-</div>
-<div class="section" id="initial-take">
-<h2>Initial Take</h2>
-<p>My initial thought was to use an existing LLM, either self-hosted or a
-cloud-based LLM like Gemini (which provides an API with generous limits via AI
-Studio). I designed functions to output the list of vulnerabilities on the
-system and provide detailed information on each. The idea was to use these as
-&quot;tools&quot; for the LLM.</p>
-<div class="section" id="learnings">
-<h3>Learnings</h3>
-<ol class="arabic simple">
-<li>I learned about open-source LLMs using Ollama, which allows you to download
-and use models on your laptop.</li>
-<li>I used Llama 3.1, Llama 3.2, and Granite 4 on my laptop without a GPU. I
-managed to run my experiments, even though they were time-consuming and
-occasionally caused my laptop to crash.</li>
-<li>I learned about Pydantic and how to use it to parse custom JSON schemas with
-minimal effort.</li>
-<li>I learned about osv.dev, an open-source initiative by Google that aggregates
-vulnerability information from various sources and provides data in a
-well-documented JSON schema format.</li>
-<li>I learned about the EPSS (Exploit Prediction Scoring System) and how it is
-used alongside static CVSS scoring to detect truly critical vulnerabilities.
-The EPSS score provides an idea of the probability of a vulnerability being
-exploited in the wild based on actual real-world attacks.</li>
-</ol>
-<p>These experiments led to a collection of <a class="reference external" href="https://github.com/copyninja/notebooks/tree/main/langchain">notebooks</a>. One key takeaway
-was that when defining tools, I cannot simply output massive amounts of text
-because it consumes tokens and increases costs for paid models (though it is
-fine for local models using your own hardware and energy). Self-hosted models
-require significant prompting to produce proper output, which helped me
-understand the real-world application of prompt engineering.</p>
-</div>
-</div>
-<div class="section" id="change-of-plans">
-<h2>Change of Plans</h2>
-<p>Despite extensive experimentation, I felt I was nowhere close to a full
-implementation. While using a Gemini learning tool to study MCP, it suddenly
-occurred to me: why not write the entire thing as an MCP server? This would save
-me from implementing the agent side and allow me to hook it into any
-IDE-based LLM.</p>
-<div class="section" id="design">
-<h3>Design</h3>
-<p>This MCP server is primarily a mix of a &quot;tool&quot; (which executes on the server
-machine to identify installed packages and their vulnerabilities) and a
-&quot;resource&quot; (which exposes read-only information for a specific CVE ID).</p>
-<p>The MCP exposes two tools:</p>
-<ol class="arabic simple">
-<li>List Vulnerabilities: This tool identifies vulnerabilities in the packages
-installed on the system, categorizes them using CVE and EPSS scores, and
-provides a dictionary of critical, high, medium, and low vulnerabilities.</li>
-<li>Research Vulnerabilities: Based on the user prompt, the LLM can identify
-relevant vulnerabilities and pass them to this function to retrieve details
-such as whether a fix is available, the fixed version, and criticality.</li>
-</ol>
-</div>
-<div class="section" id="vibe-coding">
-<h3>Vibe Coding</h3>
-<p>&quot;Vibe coding&quot; is the latest trend, with many claiming that software engineering
-jobs are a thing of the past. Without going into too much detail, I decided to
-give it a try. While this is not my first &quot;vibe coded&quot; project (I have done this
-previously at work using corporate tools), it is my first attempt to vibe code a
-hobby/learning project.</p>
-<p>I chose Antigravity because it seemed to be the only editor providing a
-sufficient amount of free tokens. For every vibe coding project, I spend time
-thinking about the barebones skeleton: the modules, function return values, and
-data structures. This allows me to maintain control over the LLM-generated code
-so it doesn't become overly complicated or incomprehensible.</p>
-<p>As a first step, I wrote down my initial design in a requirements document. In
-that document, I explicitly called for using <a class="reference external" href="https://github.com/copyninja/debsecan-mcp/blob/main/docs/requirement.md">debsecan</a> as
-the model for various components. Additionally, I asked the AI to reference my
-specific <a class="reference external" href="https://github.com/copyninja/notebooks/blob/main/langchain/secscan-common.ipynb">code for the EPSS logic</a>.
-The reasons were:</p>
-<ol class="arabic simple">
-<li><cite>debsecan</cite> already solves the core problem; I am simply rebuilding it.
-<cite>debsecan</cite> uses a single file generated by the Debian Security team
-containing all necessary information, which prevents us from needing multiple
-external sources.</li>
-<li>This provides the flexibility to categorize vulnerabilities within the
-listing tool itself since all required information is readily available,
-unlike my original notebook-based design.</li>
-</ol>
-<p>I initially used Gemini 3 Flash as the model because I was concerned about
-exceeding my free limits.</p>
-</div>
-<div class="section" id="hiccups">
-<h3>Hiccups</h3>
-<p>Although it initially seemed successful, I soon noticed discrepancies between
-the local <cite>debsecan</cite> outputs and the outputs generated by the tools. I asked the
-AI to fix this, but after two attempts, it still could not match the outputs. I
-realized it was writing its own version-comparison logic and failing
-significantly.</p>
-<p>Finally, I instructed it to depend entirely on the <em>python-apt</em> module for
-version comparison; since it is not on PyPI, I asked it to pull directly from
-the Git source. This solved some issues, but the problem persisted. By then, my
-weekly quota was exhausted, and I stopped debugging.</p>
-<p>A week later, I resumed debugging with the Claude 3.5 Sonnet model. Within 20-25
-minutes, it found the fix, which involved <a class="reference external" href="https://github.com/copyninja/debsecan-mcp/commit/4fdf5a2ab139f3c0c335d24973892ddfaf2b08e0#diff-9d3ed702945a5c91f0ed3e54404324fecfca1fbd7ae5fb44508081c6040e9276">four lines of changes</a>
-in the parsing logic. However, I ran out of limits again before I could proceed
-further.</p>
-<p>In the requirements, I specified that the <em>list vulnerabilities</em> tool should
-only provide a dictionary of CVE IDs divided by severity. However, the AI
-instead provided full text for all vulnerability details, resulting in excessive
-data—including negligible vulnerabilities—being sent to the LLM. Consequently,
-it never called the <em>research vulnerabilities</em> tool. Since I had run out of
-limits, I manually fixed this in a <a class="reference external" href="https://github.com/copyninja/debsecan-mcp/commit/32f291d5ec4966b1349d39cfcb5d154e64ad844d">follow-up commit</a>.</p>
-</div>
-</div>
-<div class="section" id="how-to-use">
-<h2>How to Use</h2>
-<p>I have published the current work in the <a class="reference external" href="https://github.com/copyninja/debsecan-mcp">debsecan-mcp</a> repository. I have used the same
-license as the original <em>debsecan</em>. I am not entirely sure how to interpret
-licenses for vibe-coded projects, but here we are.</p>
-<p>To use this, you need to install the tool in a virtual environment and configure
-your IDE to use the MCP. Here is how I set it up for Visual Studio Code:</p>
-<ol class="arabic simple">
-<li>Follow the <a class="reference external" href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers#_add-an-mcp-server">guide from the VS Code documentation</a>
-regarding adding an MCP server.</li>
-<li>My global <cite>mcp.json</cite> looks like this:</li>
-</ol>
-<div class="highlight"><pre><span></span><span class="p">{</span>
-<span class="w">  </span><span class="nt">&quot;servers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="nt">&quot;debsecan-mcp&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">          </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;uv&quot;</span><span class="p">,</span>
-<span class="w">              </span><span class="nt">&quot;args&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<span class="w">                  </span><span class="s2">&quot;--directory&quot;</span><span class="p">,</span>
-<span class="w">                  </span><span class="s2">&quot;/home/vasudev/Documents/personal/FOSS/debsecan-mcp/debsecan-mcp&quot;</span><span class="p">,</span>
-<span class="w">                  </span><span class="s2">&quot;run&quot;</span><span class="p">,</span>
-<span class="w">                  </span><span class="s2">&quot;debsecan-mcp&quot;</span>
-<span class="w">              </span><span class="p">]</span>
-<span class="w">          </span><span class="p">}</span>
-<span class="w">  </span><span class="p">},</span>
-<span class="w">  </span><span class="nt">&quot;inputs&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
-<span class="p">}</span>
-</pre></div>
-<ol class="arabic simple" start="3">
-<li>I am running it directly from my local codebase using a virtualenv created
-with <em>uv</em>. You may need to tweak the path based on your installation.</li>
-<li>To use the MCP server in the Copilot chat window, reference it using
-<cite>#debsecan-mcp</cite>. The LLM will then use the server for the query.</li>
-<li>Use a prompt like: <em>&quot;Give an executive summary of the system security status
-and immediate actions to be taken.&quot;</em></li>
-<li>You can observe the LLM using <cite>list_vulnerabilities</cite> followed by
-<cite>research_cves</cite>. Because the first tool only provides CVE IDs based on
-severity, the LLM is smart enough to research only high and critical
-vulnerabilities, thereby saving tokens.</li>
-</ol>
-</div>
-<div class="section" id="what-s-next">
-<h2>What's Next?</h2>
-<p>This MCP is not yet perfect and has the following issues:</p>
-<ol class="arabic simple">
-<li>The <cite>list_vulnerabilities</cite> dictionary contains duplicate CVE IDs because the
-code used a list instead of a set. While the LLM is smart enough to
-deduplicate these, it still costs extra tokens.</li>
-<li>Because I initially modeled this on <cite>debsecan</cite>, it uses a raw method for
-parsing <cite>/var/lib/dpkg/status</cite> instead of <cite>python-apt</cite>. I am considering
-switching to <cite>python-apt</cite> to reduce maintenance overhead.</li>
-<li>Interestingly, the AI did not add a single unit test, which is disappointing.
-I will add these once my limits are restored.</li>
-<li>I need to create a cleaner README with usage instructions.</li>
-<li>I need to determine if the MCP can be used via HTTP as well as stdio.</li>
-</ol>
-</div>
-<div class="section" id="conclusion">
-<h2>Conclusion</h2>
-<p>Vibe coding is interesting, but things can get out of hand if not managed
-properly. Even with a good process, code must be reviewed and tested; you cannot
-blindly trust an AI to handle everything. Even if it adds tests, you must
-validate them, or you are doomed!</p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      debian, 
-      debsecan, 
-      generative_ai, 
-      llm, 
-      mcp, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Learning Notes: Debsecan MCP Server | Random Ramblings</title><meta name=description content="This post describes a new learning project: an MCP server inspired by debsecan."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/debsecan-mcp.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/debsecan-mcp.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/debsecan-mcp.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Learning Notes: Debsecan MCP Server"><meta property="og:description" content="This post describes a new learning project: an MCP server inspired by debsecan."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2026-02-21T17:13:00+05:30"><meta property="article:modified_time" content="2026-02-21T17:13:00+05:30"><meta property="article:tag" content="Generative_ai"><meta property="article:tag" content="Debsecan"><meta property="article:tag" content="Mcp"><meta property="article:tag" content="Llm"><meta property="article:tag" content="Debian"><meta name=twitter:card content="summary"><meta name=twitter:title content="Learning Notes: Debsecan MCP Server"><meta name=twitter:description content="This post describes a new learning project: an MCP server inspired by debsecan."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Learning Notes: Debsecan MCP Server","item":"https://copyninja.in/blog/debsecan-mcp.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Learning Notes: Debsecan MCP Server","name":"Learning Notes: Debsecan MCP Server","description":"This post describes a new learning project: an MCP server inspired by debsecan.","keywords":["generative_ai","debsecan","mcp","llm","debian"],"articleBody":"Since Generative AI is currently the most popular topic, I wanted to get my hands dirty and learn something new. I was learning about the Model Context Protocol at the time and wanted to apply it to build something simple.\nIdea On Debian systems, we use debsecan to find vulnerabilities. However, the tool currently provides a simple list of vulnerabilities and packages with no indication of the system’s security posture—meaning no criticality information is exposed and no executive summary is provided regarding what needs to be fixed. Of course, one can simply run the following to install existing fixes and be done with it:\napt-get install $(debsecan --suite sid --format packages --only-fixed) But this is not how things work in corporate environments; you need to provide a report showing the system’s previous state and the actions taken to bring it to a safe state. It is all about metrics and reports.\nMy goal was to use debsecan to generate a list of vulnerabilities, find more detailed information on them, and prioritize them as critical, high, medium, or low. By providing this information to an AI, I could ask it to generate an executive summary report detailing what needs to be addressed immediately and the overall security posture of the system.\nInitial Take My initial thought was to use an existing LLM, either self-hosted or a cloud-based LLM like Gemini (which provides an API with generous limits via AI Studio). I designed functions to output the list of vulnerabilities on the system and provide detailed information on each. The idea was to use these as “tools” for the LLM.\nLearnings I learned about open-source LLMs using Ollama, which allows you to download and use models on your laptop. I used Llama 3.1, Llama 3.2, and Granite 4 on my laptop without a GPU. I managed to run my experiments, even though they were time-consuming and occasionally caused my laptop to crash. I learned about Pydantic and how to use it to parse custom JSON schemas with minimal effort. I learned about osv.dev, an open-source initiative by Google that aggregates vulnerability information from various sources and provides data in a well-documented JSON schema format. I learned about the EPSS (Exploit Prediction Scoring System) and how it is used alongside static CVSS scoring to detect truly critical vulnerabilities. The EPSS score provides an idea of the probability of a vulnerability being exploited in the wild based on actual real-world attacks. These experiments led to a collection of notebooks. One key takeaway was that when defining tools, I cannot simply output massive amounts of text because it consumes tokens and increases costs for paid models (though it is fine for local models using your own hardware and energy). Self-hosted models require significant prompting to produce proper output, which helped me understand the real-world application of prompt engineering.\nChange of Plans Despite extensive experimentation, I felt I was nowhere close to a full implementation. While using a Gemini learning tool to study MCP, it suddenly occurred to me: why not write the entire thing as an MCP server? This would save me from implementing the agent side and allow me to hook it into any IDE-based LLM.\nDesign This MCP server is primarily a mix of a “tool” (which executes on the server machine to identify installed packages and their vulnerabilities) and a “resource” (which exposes read-only information for a specific CVE ID).\nThe MCP exposes two tools:\nList Vulnerabilities: This tool identifies vulnerabilities in the packages installed on the system, categorizes them using CVE and EPSS scores, and provides a dictionary of critical, high, medium, and low vulnerabilities. Research Vulnerabilities: Based on the user prompt, the LLM can identify relevant vulnerabilities and pass them to this function to retrieve details such as whether a fix is available, the fixed version, and criticality. Vibe Coding “Vibe coding” is the latest trend, with many claiming that software engineering jobs are a thing of the past. Without going into too much detail, I decided to give it a try. While this is not my first “vibe coded” project (I have done this previously at work using corporate tools), it is my first attempt to vibe code a hobby/learning project.\nI chose Antigravity because it seemed to be the only editor providing a sufficient amount of free tokens. For every vibe coding project, I spend time thinking about the barebones skeleton: the modules, function return values, and data structures. This allows me to maintain control over the LLM-generated code so it doesn’t become overly complicated or incomprehensible.\nAs a first step, I wrote down my initial design in a requirements document. In that document, I explicitly called for using debsecan as the model for various components. Additionally, I asked the AI to reference my specific code for the EPSS logic. The reasons were:\ndebsecan already solves the core problem; I am simply rebuilding it. debsecan uses a single file generated by the Debian Security team containing all necessary information, which prevents us from needing multiple external sources. This provides the flexibility to categorize vulnerabilities within the listing tool itself since all required information is readily available, unlike my original notebook-based design. I initially used Gemini 3 Flash as the model because I was concerned about exceeding my free limits.\nHiccups Although it initially seemed successful, I soon noticed discrepancies between the local debsecan outputs and the outputs generated by the tools. I asked the AI to fix this, but after two attempts, it still could not match the outputs. I realized it was writing its own version-comparison logic and failing significantly.\nFinally, I instructed it to depend entirely on the python-apt module for version comparison; since it is not on PyPI, I asked it to pull directly from the Git source. This solved some issues, but the problem persisted. By then, my weekly quota was exhausted, and I stopped debugging.\nA week later, I resumed debugging with the Claude 3.5 Sonnet model. Within 20-25 minutes, it found the fix, which involved four lines of changes in the parsing logic. However, I ran out of limits again before I could proceed further.\nIn the requirements, I specified that the list vulnerabilities tool should only provide a dictionary of CVE IDs divided by severity. However, the AI instead provided full text for all vulnerability details, resulting in excessive data—including negligible vulnerabilities—being sent to the LLM. Consequently, it never called the research vulnerabilities tool. Since I had run out of limits, I manually fixed this in a follow-up commit.\nHow to Use I have published the current work in the debsecan-mcp repository. I have used the same license as the original debsecan. I am not entirely sure how to interpret licenses for vibe-coded projects, but here we are.\nTo use this, you need to install the tool in a virtual environment and configure your IDE to use the MCP. Here is how I set it up for Visual Studio Code:\nFollow the guide from the VS Code documentation regarding adding an MCP server. My global mcp.json looks like this: { \"servers\": { \"debsecan-mcp\": { \"command\": \"uv\", \"args\": [ \"--directory\", \"/home/vasudev/Documents/personal/FOSS/debsecan-mcp/debsecan-mcp\", \"run\", \"debsecan-mcp\" ] } }, \"inputs\": [] } I am running it directly from my local codebase using a virtualenv created with uv. You may need to tweak the path based on your installation. To use the MCP server in the Copilot chat window, reference it using #debsecan-mcp. The LLM will then use the server for the query. Use a prompt like: “Give an executive summary of the system security status and immediate actions to be taken.” You can observe the LLM using list_vulnerabilities followed by research_cves. Because the first tool only provides CVE IDs based on severity, the LLM is smart enough to research only high and critical vulnerabilities, thereby saving tokens. What’s Next? This MCP is not yet perfect and has the following issues:\nThe list_vulnerabilities dictionary contains duplicate CVE IDs because the code used a list instead of a set. While the LLM is smart enough to deduplicate these, it still costs extra tokens. Because I initially modeled this on debsecan, it uses a raw method for parsing /var/lib/dpkg/status instead of python-apt. I am considering switching to python-apt to reduce maintenance overhead. Interestingly, the AI did not add a single unit test, which is disappointing. I will add these once my limits are restored. I need to create a cleaner README with usage instructions. I need to determine if the MCP can be used via HTTP as well as stdio. Conclusion Vibe coding is interesting, but things can get out of hand if not managed properly. Even with a good process, code must be reviewed and tested; you cannot blindly trust an AI to handle everything. Even if it adds tests, you must validate them, or you are doomed!\n","wordCount":"1471","inLanguage":"en","datePublished":"2026-02-21T17:13:00+05:30","dateModified":"2026-02-21T17:13:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/debsecan-mcp.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Learning Notes: Debsecan MCP Server</h1><div class=post-meta><span title=2026-02-21T17:13:00+05:30>February 21, 2026</span>&nbsp;·&nbsp;<span>7 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#idea aria-label=Idea>Idea</a></li><li><a href=#initial-take aria-label="Initial Take">Initial Take</a><ul><li><a href=#learnings aria-label=Learnings>Learnings</a></li></ul></li><li><a href=#change-of-plans aria-label="Change of Plans">Change of Plans</a><ul><li><a href=#design aria-label=Design>Design</a></li><li><a href=#vibe-coding aria-label="Vibe Coding">Vibe Coding</a></li><li><a href=#hiccups aria-label=Hiccups>Hiccups</a></li></ul></li><li><a href=#how-to-use aria-label="How to Use">How to Use</a></li><li><a href=#whats-next aria-label="What&rsquo;s Next?">What&rsquo;s Next?</a></li><li><a href=#conclusion aria-label=Conclusion>Conclusion</a></li></ul></div></details><div class="post-content md-content"><p>Since Generative AI is currently the most popular topic, I wanted to get my hands dirty and learn something new. I was learning about the Model Context Protocol at the time and wanted to apply it to build something simple.</p><h1 id=idea>Idea<a hidden class=anchor aria-hidden=true href=#idea>#</a></h1><p>On Debian systems, we use <span class=title-ref>debsecan</span> to find vulnerabilities. However, the tool currently provides a simple list of vulnerabilities and packages with no indication of the system&rsquo;s security posture—meaning no criticality information is exposed and no executive summary is provided regarding what needs to be fixed. Of course, one can simply run the following to install existing fixes and be done with it:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>apt-get install <span class=k>$(</span>debsecan --suite sid --format packages --only-fixed<span class=k>)</span>
+</span></span></code></pre></div><p>But this is not how things work in corporate environments; you need to provide a report showing the system&rsquo;s previous state and the actions taken to bring it to a safe state. It is all about metrics and reports.</p><p>My goal was to use <span class=title-ref>debsecan</span> to generate a list of vulnerabilities, find more detailed information on them, and prioritize them as critical, high, medium, or low. By providing this information to an AI, I could ask it to generate an executive summary report detailing what needs to be addressed immediately and the overall security posture of the system.</p><h1 id=initial-take>Initial Take<a hidden class=anchor aria-hidden=true href=#initial-take>#</a></h1><p>My initial thought was to use an existing LLM, either self-hosted or a cloud-based LLM like Gemini (which provides an API with generous limits via AI Studio). I designed functions to output the list of vulnerabilities on the system and provide detailed information on each. The idea was to use these as &ldquo;tools&rdquo; for the LLM.</p><h2 id=learnings>Learnings<a hidden class=anchor aria-hidden=true href=#learnings>#</a></h2><ol><li>I learned about open-source LLMs using Ollama, which allows you to download and use models on your laptop.</li><li>I used Llama 3.1, Llama 3.2, and Granite 4 on my laptop without a GPU. I managed to run my experiments, even though they were time-consuming and occasionally caused my laptop to crash.</li><li>I learned about Pydantic and how to use it to parse custom JSON schemas with minimal effort.</li><li>I learned about osv.dev, an open-source initiative by Google that aggregates vulnerability information from various sources and provides data in a well-documented JSON schema format.</li><li>I learned about the EPSS (Exploit Prediction Scoring System) and how it is used alongside static CVSS scoring to detect truly critical vulnerabilities. The EPSS score provides an idea of the probability of a vulnerability being exploited in the wild based on actual real-world attacks.</li></ol><p>These experiments led to a collection of <a href=https://github.com/copyninja/notebooks/tree/main/langchain>notebooks</a>. One key takeaway was that when defining tools, I cannot simply output massive amounts of text because it consumes tokens and increases costs for paid models (though it is fine for local models using your own hardware and energy). Self-hosted models require significant prompting to produce proper output, which helped me understand the real-world application of prompt engineering.</p><h1 id=change-of-plans>Change of Plans<a hidden class=anchor aria-hidden=true href=#change-of-plans>#</a></h1><p>Despite extensive experimentation, I felt I was nowhere close to a full implementation. While using a Gemini learning tool to study MCP, it suddenly occurred to me: why not write the entire thing as an MCP server? This would save me from implementing the agent side and allow me to hook it into any IDE-based LLM.</p><h2 id=design>Design<a hidden class=anchor aria-hidden=true href=#design>#</a></h2><p>This MCP server is primarily a mix of a &ldquo;tool&rdquo; (which executes on the server machine to identify installed packages and their vulnerabilities) and a &ldquo;resource&rdquo; (which exposes read-only information for a specific CVE ID).</p><p>The MCP exposes two tools:</p><ol><li>List Vulnerabilities: This tool identifies vulnerabilities in the packages installed on the system, categorizes them using CVE and EPSS scores, and provides a dictionary of critical, high, medium, and low vulnerabilities.</li><li>Research Vulnerabilities: Based on the user prompt, the LLM can identify relevant vulnerabilities and pass them to this function to retrieve details such as whether a fix is available, the fixed version, and criticality.</li></ol><h2 id=vibe-coding>Vibe Coding<a hidden class=anchor aria-hidden=true href=#vibe-coding>#</a></h2><p>&ldquo;Vibe coding&rdquo; is the latest trend, with many claiming that software engineering jobs are a thing of the past. Without going into too much detail, I decided to give it a try. While this is not my first &ldquo;vibe coded&rdquo; project (I have done this previously at work using corporate tools), it is my first attempt to vibe code a hobby/learning project.</p><p>I chose Antigravity because it seemed to be the only editor providing a sufficient amount of free tokens. For every vibe coding project, I spend time thinking about the barebones skeleton: the modules, function return values, and data structures. This allows me to maintain control over the LLM-generated code so it doesn&rsquo;t become overly complicated or incomprehensible.</p><p>As a first step, I wrote down my initial design in a requirements document. In that document, I explicitly called for using <a href=https://github.com/copyninja/debsecan-mcp/blob/main/docs/requirement.md>debsecan</a> as the model for various components. Additionally, I asked the AI to reference my specific <a href=https://github.com/copyninja/notebooks/blob/main/langchain/secscan-common.ipynb>code for the EPSS logic</a>. The reasons were:</p><ol><li><span class=title-ref>debsecan</span> already solves the core problem; I am simply rebuilding it. <span class=title-ref>debsecan</span> uses a single file generated by the Debian Security team containing all necessary information, which prevents us from needing multiple external sources.</li><li>This provides the flexibility to categorize vulnerabilities within the listing tool itself since all required information is readily available, unlike my original notebook-based design.</li></ol><p>I initially used Gemini 3 Flash as the model because I was concerned about exceeding my free limits.</p><h2 id=hiccups>Hiccups<a hidden class=anchor aria-hidden=true href=#hiccups>#</a></h2><p>Although it initially seemed successful, I soon noticed discrepancies between the local <span class=title-ref>debsecan</span> outputs and the outputs generated by the tools. I asked the AI to fix this, but after two attempts, it still could not match the outputs. I realized it was writing its own version-comparison logic and failing significantly.</p><p>Finally, I instructed it to depend entirely on the <em>python-apt</em> module for version comparison; since it is not on PyPI, I asked it to pull directly from the Git source. This solved some issues, but the problem persisted. By then, my weekly quota was exhausted, and I stopped debugging.</p><p>A week later, I resumed debugging with the Claude 3.5 Sonnet model. Within 20-25 minutes, it found the fix, which involved <a href=https://github.com/copyninja/debsecan-mcp/commit/4fdf5a2ab139f3c0c335d24973892ddfaf2b08e0#diff-9d3ed702945a5c91f0ed3e54404324fecfca1fbd7ae5fb44508081c6040e9276>four lines of changes</a> in the parsing logic. However, I ran out of limits again before I could proceed further.</p><p>In the requirements, I specified that the <em>list vulnerabilities</em> tool should only provide a dictionary of CVE IDs divided by severity. However, the AI instead provided full text for all vulnerability details, resulting in excessive data—including negligible vulnerabilities—being sent to the LLM. Consequently, it never called the <em>research vulnerabilities</em> tool. Since I had run out of limits, I manually fixed this in a <a href=https://github.com/copyninja/debsecan-mcp/commit/32f291d5ec4966b1349d39cfcb5d154e64ad844d>follow-up commit</a>.</p><h1 id=how-to-use>How to Use<a hidden class=anchor aria-hidden=true href=#how-to-use>#</a></h1><p>I have published the current work in the <a href=https://github.com/copyninja/debsecan-mcp>debsecan-mcp</a> repository. I have used the same license as the original <em>debsecan</em>. I am not entirely sure how to interpret licenses for vibe-coded projects, but here we are.</p><p>To use this, you need to install the tool in a virtual environment and configure your IDE to use the MCP. Here is how I set it up for Visual Studio Code:</p><ol><li>Follow the <a href=https://code.visualstudio.com/docs/copilot/customization/mcp-servers#_add-an-mcp-server>guide from the VS Code documentation</a> regarding adding an MCP server.</li><li>My global <span class=title-ref>mcp.json</span> looks like this:</li></ol><div class=highlight><pre tabindex=0 class=chroma><code class=language-json data-lang=json><span class=line><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=cl>  <span class=nt>&#34;servers&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=cl>      <span class=nt>&#34;debsecan-mcp&#34;</span><span class=p>:</span> <span class=p>{</span>
+</span></span><span class=line><span class=cl>          <span class=nt>&#34;command&#34;</span><span class=p>:</span> <span class=s2>&#34;uv&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>              <span class=nt>&#34;args&#34;</span><span class=p>:</span> <span class=p>[</span>
+</span></span><span class=line><span class=cl>                  <span class=s2>&#34;--directory&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                  <span class=s2>&#34;/home/vasudev/Documents/personal/FOSS/debsecan-mcp/debsecan-mcp&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                  <span class=s2>&#34;run&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                  <span class=s2>&#34;debsecan-mcp&#34;</span>
+</span></span><span class=line><span class=cl>              <span class=p>]</span>       
+</span></span><span class=line><span class=cl>          <span class=p>}</span>
+</span></span><span class=line><span class=cl>  <span class=p>},</span>
+</span></span><span class=line><span class=cl>  <span class=nt>&#34;inputs&#34;</span><span class=p>:</span> <span class=p>[]</span>
+</span></span><span class=line><span class=cl><span class=p>}</span>
+</span></span></code></pre></div><ol start=3><li>I am running it directly from my local codebase using a virtualenv created with <em>uv</em>. You may need to tweak the path based on your installation.</li><li>To use the MCP server in the Copilot chat window, reference it using <span class=title-ref>#debsecan-mcp</span>. The LLM will then use the server for the query.</li><li>Use a prompt like: <em>&ldquo;Give an executive summary of the system security status and immediate actions to be taken.&rdquo;</em></li><li>You can observe the LLM using <span class=title-ref>list_vulnerabilities</span> followed by <span class=title-ref>research_cves</span>. Because the first tool only provides CVE IDs based on severity, the LLM is smart enough to research only high and critical vulnerabilities, thereby saving tokens.</li></ol><h1 id=whats-next>What&rsquo;s Next?<a hidden class=anchor aria-hidden=true href=#whats-next>#</a></h1><p>This MCP is not yet perfect and has the following issues:</p><ol><li>The <span class=title-ref>list_vulnerabilities</span> dictionary contains duplicate CVE IDs because the code used a list instead of a set. While the LLM is smart enough to deduplicate these, it still costs extra tokens.</li><li>Because I initially modeled this on <span class=title-ref>debsecan</span>, it uses a raw method for parsing <span class=title-ref>/var/lib/dpkg/status</span> instead of <span class=title-ref>python-apt</span>. I am considering switching to <span class=title-ref>python-apt</span> to reduce maintenance overhead.</li><li>Interestingly, the AI did not add a single unit test, which is disappointing. I will add these once my limits are restored.</li><li>I need to create a cleaner README with usage instructions.</li><li>I need to determine if the MCP can be used via HTTP as well as stdio.</li></ol><h1 id=conclusion>Conclusion<a hidden class=anchor aria-hidden=true href=#conclusion>#</a></h1><p>Vibe coding is interesting, but things can get out of hand if not managed properly. Even with a good process, code must be reviewed and tested; you cannot blindly trust an AI to handle everything. Even if it adds tests, you must validate them, or you are doomed!</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/generative_ai.html>Generative_ai</a></li><li><a href=https://copyninja.in/tags/debsecan.html>Debsecan</a></li><li><a href=https://copyninja.in/tags/mcp.html>Mcp</a></li><li><a href=https://copyninja.in/tags/llm.html>Llm</a></li><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/agentic_hyprland_config.html><span class=title>« Prev</span>
+<span>Using Gemini CLI to Configure the Hyprland Window Manager</span>
+</a><a class=next href=https://copyninja.in/blog/move-back-to-github.html><span class=title>Next »</span>
+<span>Moving blog from self hosting to Github Pages</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

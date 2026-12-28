@@ -1,201 +1,50 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Installing and Configuring NetBSD on Qemu in Debian </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="debian" />
-    <meta name="tags" content="netbsd" />
-    <meta name="tags" content="qemu" />
-    <meta name="tags" content="vde" />
-    <meta name="tags" content="networking" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/netbsd-on-qemu.html">Installing and Configuring NetBSD on Qemu in Debian</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Mar 01, 2014
- By copyninja
- under bsd
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>First step will be getting a NetBSD ISO image for installation
-purpose. It can be downloaded from <a class="reference external" href="http://www.netbsd.org/mirrors/torrents/#6.1.3-ports">here</a>.</p>
-<p>Next step will be creating a disk image for installing NetBSD. This is
-done using <tt class="docutils literal"><span class="pre">qemu-img</span></tt> tool like below</p>
-<div class="highlight"><pre><span></span><span class="gp">$ </span>qemu-img<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>raw<span class="w"> </span>netbsd-disk.img<span class="w"> </span>10G
-</pre></div>
-<p>Image format used is <em>raw</em> and size is specified as last
-arugment. Tune the size as per your need.</p>
-<p>To start the installation run the following command</p>
-<div class="highlight"><pre><span></span><span class="gp">$ </span>qemu-system-x86_64<span class="w"> </span>-m<span class="w"> </span>256M<span class="w"> </span>-hda<span class="w"> </span>netbsd-disk.img<span class="w"> </span>-cdrom<span class="w"> </span><span class="se">\</span>
-<span class="w">             </span>NetBSD-6.1.3-amd64.iso<span class="w"> </span>-display<span class="w"> </span>curses<span class="w"> </span>-boot<span class="w"> </span>d<span class="w"> </span><span class="se">\</span>
-<span class="w">             </span>-net<span class="w"> </span>nic<span class="w"> </span>-net<span class="w"> </span>user
-</pre></div>
-<p>So this is using user mode networking so you won't be able to have
-internet access during installation. I couldn't figure out on how to
-get network working during installation so I configured network after
-installation.</p>
-<p>Once you run above command you will be given with 4 options as
-follows.</p>
-<ol class="arabic simple">
-<li>install netbsd</li>
-<li>install netbsd with ACPI disabled</li>
-<li>install netbsd with ACPI and SMP disabled</li>
-<li>drop to boot shell</li>
-</ol>
-<p>Even though I first installed using the option 1 I couldn't get it
-boot after installation so had to reinstall with option 2 and it works
-fine. I'm not gonna explain each step of installation here because the
-installer is really simple and straight forward! I guess the NetBSD
-installer is the first simplest installer I have encountered from the
-day I started with Linux. Its simple but powerful and gets job done
-very easily, and I didn't read manual for installation before using
-it.</p>
-<div class="section" id="enabling-networking">
-<h2>Enabling Networking</h2>
-<p>This section involves mixture of configuration in Debian host and
-inside NetBSD to get the network working. The wiki page of Debian on
-<a class="reference external" href="https://wiki.debian.org/QEMU#Networking">Qemu</a>. helped me here.</p>
-<p>To share the network with Qemu there are 2 possiblities</p>
-<ol class="arabic simple">
-<li>Bridged networking between host and guest using <em>bridge-utils</em></li>
-<li>Using VDE <em>(Virtual Distributed Ethernet)</em></li>
-</ol>
-<p>The option 1 which is explained in wiki linked above didn't work for
-me as I use CDC Ether based datacard for connecting to Internet which
-gets detected as <em>eth1</em> on my machine. When bridging happens between
-<em>tap0</em> and <em>eth1</em> I end up loosing Internet on my host machine. So I
-selected to use VDE instead.</p>
-<p>First install packages <em>vde2</em> and <em>uml-utilities</em> once done edit the
-<em>/etc/network/interfaces</em> file and add following lines:</p>
-<pre class="literal-block">
-auto vdetap
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Installing and Configuring NetBSD on Qemu in Debian | Random Ramblings</title><meta name=description content="An introduction to installing NetBSD on Qemu and enabling networking on a Debian host."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/netbsd-on-qemu.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/netbsd-on-qemu.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/netbsd-on-qemu.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Installing and Configuring NetBSD on Qemu in Debian"><meta property="og:description" content="An introduction to installing NetBSD on Qemu and enabling networking on a Debian host."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2014-03-01T22:10:00+05:30"><meta property="article:modified_time" content="2014-03-01T22:10:00+05:30"><meta property="article:tag" content="Debian"><meta property="article:tag" content="Netbsd"><meta property="article:tag" content="Qemu"><meta property="article:tag" content="Vde"><meta property="article:tag" content="Networking"><meta name=twitter:card content="summary"><meta name=twitter:title content="Installing and Configuring NetBSD on Qemu in Debian"><meta name=twitter:description content="An introduction to installing NetBSD on Qemu and enabling networking on a Debian host."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Installing and Configuring NetBSD on Qemu in Debian","item":"https://copyninja.in/blog/netbsd-on-qemu.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Installing and Configuring NetBSD on Qemu in Debian","name":"Installing and Configuring NetBSD on Qemu in Debian","description":"An introduction to installing NetBSD on Qemu and enabling networking on a Debian host.","keywords":["debian","netbsd","qemu","vde","networking"],"articleBody":"First step will be getting a NetBSD ISO image for installation purpose. It can be downloaded from here.\nNext step will be creating a disk image for installing NetBSD. This is done using qemu-img tool like below\n$ qemu-img create -f raw netbsd-disk.img 10G Image format used is raw and size is specified as last arugment. Tune the size as per your need.\nTo start the installation run the following command\n$ qemu-system-x86_64 -m 256M -hda netbsd-disk.img -cdrom \\ NetBSD-6.1.3-amd64.iso -display curses -boot d \\ -net nic -net user So this is using user mode networking so you won’t be able to have internet access during installation. I couldn’t figure out on how to get network working during installation so I configured network after installation.\nOnce you run above command you will be given with 4 options as follows.\ninstall netbsd install netbsd with ACPI disabled install netbsd with ACPI and SMP disabled drop to boot shell Even though I first installed using the option 1 I couldn’t get it boot after installation so had to reinstall with option 2 and it works fine. I’m not gonna explain each step of installation here because the installer is really simple and straight forward! I guess the NetBSD installer is the first simplest installer I have encountered from the day I started with Linux. Its simple but powerful and gets job done very easily, and I didn’t read manual for installation before using it.\nEnabling Networking This section involves mixture of configuration in Debian host and inside NetBSD to get the network working. The wiki page of Debian on Qemu. helped me here.\nTo share the network with Qemu there are 2 possiblities\nBridged networking between host and guest using bridge-utils Using VDE (Virtual Distributed Ethernet) The option 1 which is explained in wiki linked above didn’t work for me as I use CDC Ether based datacard for connecting to Internet which gets detected as eth1 on my machine. When bridging happens between tap0 and eth1 I end up loosing Internet on my host machine. So I selected to use VDE instead.\nFirst install packages vde2 and uml-utilities once done edit the /etc/network/interfaces file and add following lines:\nauto vdetap iface vdetap inet static address 192.168.2.1 netmask 255.255.255.0 vde2-switch -t vdetap We can use dnsmasq as a DHCP server for the vdetap interface, but I’m not gonna explain the configuration of dnsmasq here. Run the below command to get vdetap up\nmodprobe tun ifup vdetap /etc/init.d/dnsmasq restart newgrp vde2-net # run as user starting Qemu VM's I couldn’t get successful output for newgrp command, I was getting some crypt: Invalid argument output. But I could still get network working on NetBSD so I considered to ignore that for now.\nNow start the NetBSD qemu instance running using following command\n$ qemu-system-x86_64 -m 256M -hda \\ /mnt/kailash/BSDWorld/netbsd-disk.img \\ -net nic -net vde,sock=/var/run/vde2/vdetap.ctl -display curses Once the system is up login using root user, NetBSD will warn you for this and suggest to create another user but for now ignore it. To find the network interface in NetBSD just run the usual ifconfig command. In my case interface is named wm0.\nFirst step will be configuring the IP address for your interface and setting up the gateway route. Run the below command for this purpose\n# ifconfig wm0 192.168.2.2 netmask 255.255.255.0 # route add default 192.168.2.1 Note that I added gateway as IP address of vdetap on my host machine. Now try pinging the host and even you can try ssh to host system.\nBut note that this is not persistent over the reboots and for some reason I didn’t yet figure out how to make NetBSD get address over DHCP from my host machine. I will update once I figure it out. Now to make the connection address persistent over reboots you need to create a file by name /etc/ifconfg.\u003cinterface\u003e. Replace interface with a proper interface on your running NetBSD. In my case this file is /etc/ifconfig.wm0 and has following content.:\n192.168.2.2 netmask 0xffffff00 media autoselect Set the DNS server as host by adding file /etc/resolv.conf with following content.:\nnameserver 192.168.2.1 After this you need to do NAT/masquerading using iptables. Just copy following script to a file and execute it as root\n#!/bin/sh # Restart the dnsmasq /etc/init.d/dnsmasq restart # Set nat rules in iptables iptables --flush iptables --table nat --flush iptables --delete-chain iptables --table nat --delete-chain # Replace accordingly usb0 with ppp0 for 3G iptables --table nat --append POSTROUTING --out-interface eth1 -j MASQUERADE iptables --append FORWARD --in-interface vdetap -j ACCEPT # Enable IP forwarding in Kernel sysctl -w net.ipv4.ip_forward=1 With the above setup you will be able to get DNS resolution even after you reboot the Qemu instance but Internet connection will not work untill you run the route command I mentioned above. I still didn’t figure out how to persist route but I will update it here once I figure it out.\nNote that you won’t be able to SSH as root to NetBSD (may be its configured to not allow by default), so you would need to create a normal user before trying to SSH from host to guest. Also make sure you add the user to wheel group to allow him execute su command.\nSo now I’ve NetBSD running on my laptop with mere 256M ram and its amazingly fast even at such low RAM. I’ve created a new user and can SSH into it from host machine and use it just like I use a server!. I will put up the notes of my BSD adventure here periodically.\nThe feeling of using a BSD is amazing :-)\nUpdate: I forgot to add masquerading step, I’ve added it now.\n","wordCount":"950","inLanguage":"en","datePublished":"2014-03-01T22:10:00+05:30","dateModified":"2014-03-01T22:10:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/netbsd-on-qemu.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Installing and Configuring NetBSD on Qemu in Debian</h1><div class=post-meta><span title=2014-03-01T22:10:00+05:30>March 1, 2014</span>&nbsp;·&nbsp;<span>5 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#enabling-networking aria-label="Enabling Networking">Enabling Networking</a></li></ul></div></details><div class="post-content md-content"><p>First step will be getting a NetBSD ISO image for installation purpose. It can be downloaded from <a href=http://www.netbsd.org/mirrors/torrents/#6.1.3-ports>here</a>.</p><p>Next step will be creating a disk image for installing NetBSD. This is done using <code>qemu-img</code> tool like below</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell-session data-lang=shell-session><span class=line><span class=cl><span class=gp>$</span> qemu-img create -f raw netbsd-disk.img 10G
+</span></span></code></pre></div><p>Image format used is <em>raw</em> and size is specified as last arugment. Tune the size as per your need.</p><p>To start the installation run the following command</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell-session data-lang=shell-session><span class=line><span class=cl><span class=gp>$</span> qemu-system-x86_64 -m 256M -hda netbsd-disk.img -cdrom <span class=se>\
+</span></span></span><span class=line><span class=cl><span class=go>     NetBSD-6.1.3-amd64.iso -display curses -boot d \
+</span></span></span><span class=line><span class=cl><span class=go>     -net nic -net user
+</span></span></span></code></pre></div><p>So this is using user mode networking so you won&rsquo;t be able to have internet access during installation. I couldn&rsquo;t figure out on how to get network working during installation so I configured network after installation.</p><p>Once you run above command you will be given with 4 options as follows.</p><ol><li>install netbsd</li><li>install netbsd with ACPI disabled</li><li>install netbsd with ACPI and SMP disabled</li><li>drop to boot shell</li></ol><p>Even though I first installed using the option 1 I couldn&rsquo;t get it boot after installation so had to reinstall with option 2 and it works fine. I&rsquo;m not gonna explain each step of installation here because the installer is really simple and straight forward! I guess the NetBSD installer is the first simplest installer I have encountered from the day I started with Linux. Its simple but powerful and gets job done very easily, and I didn&rsquo;t read manual for installation before using it.</p><h1 id=enabling-networking>Enabling Networking<a hidden class=anchor aria-hidden=true href=#enabling-networking>#</a></h1><p>This section involves mixture of configuration in Debian host and inside NetBSD to get the network working. The wiki page of Debian on <a href=https://wiki.debian.org/QEMU#Networking>Qemu</a>. helped me here.</p><p>To share the network with Qemu there are 2 possiblities</p><ol><li>Bridged networking between host and guest using <em>bridge-utils</em></li><li>Using VDE <em>(Virtual Distributed Ethernet)</em></li></ol><p>The option 1 which is explained in wiki linked above didn&rsquo;t work for me as I use CDC Ether based datacard for connecting to Internet which gets detected as <em>eth1</em> on my machine. When bridging happens between <em>tap0</em> and <em>eth1</em> I end up loosing Internet on my host machine. So I selected to use VDE instead.</p><p>First install packages <em>vde2</em> and <em>uml-utilities</em> once done edit the <em>/etc/network/interfaces</em> file and add following lines:</p><pre><code>auto vdetap
 iface vdetap inet static
    address 192.168.2.1
    netmask 255.255.255.0
    vde2-switch -t vdetap
-</pre>
-<p>We can use <em>dnsmasq</em> as a DHCP server for the <em>vdetap</em> interface, but
-I'm not gonna explain the configuration of <em>dnsmasq</em> here. Run the
-below command to get vdetap up</p>
-<div class="highlight"><pre><span></span><span class="go">modprobe tun</span>
-<span class="go">ifup vdetap</span>
-<span class="go">/etc/init.d/dnsmasq restart</span>
-<span class="go">newgrp vde2-net # run as user starting Qemu VM&#39;s</span>
-</pre></div>
-<p>I couldn't get successful output for <em>newgrp</em> command, I was getting
-some <tt class="docutils literal">crypt: Invalid argument</tt> output. But I could still get
-network working on NetBSD so I considered to ignore that for now.</p>
-<p>Now start the NetBSD qemu instance running using following command</p>
-<div class="highlight"><pre><span></span><span class="gp">$ </span>qemu-system-x86_64<span class="w"> </span>-m<span class="w"> </span>256M<span class="w"> </span>-hda<span class="w"> </span><span class="se">\</span>
-<span class="w">             </span>/mnt/kailash/BSDWorld/netbsd-disk.img<span class="w"> </span><span class="se">\</span>
-<span class="w">             </span>-net<span class="w"> </span>nic<span class="w"> </span>-net<span class="w"> </span>vde,sock<span class="o">=</span>/var/run/vde2/vdetap.ctl<span class="w"> </span>-display<span class="w"> </span>curses
-</pre></div>
-<p>Once the system is up login using <em>root</em> user, NetBSD will warn you
-for this and suggest to create another user but for now ignore
-it. To find the network interface in NetBSD just run the usual
-<em>ifconfig</em> command. In my case interface is named <em>wm0</em>.</p>
-<p>First step will be configuring the IP address for your interface and
-setting up the gateway route. Run the below command for this purpose</p>
-<div class="highlight"><pre><span></span><span class="gp"># </span>ifconfig<span class="w"> </span>wm0<span class="w"> </span><span class="m">192</span>.168.2.2<span class="w"> </span>netmask<span class="w"> </span><span class="m">255</span>.255.255.0
-<span class="gp"># </span>route<span class="w"> </span>add<span class="w"> </span>default<span class="w"> </span><span class="m">192</span>.168.2.1
-</pre></div>
-<p>Note that I added gateway as IP address of vdetap on my host
-machine. Now try pinging the host and even you can try ssh to host
-system.</p>
-<p>But note that this is not persistent over the reboots and for some
-reason I didn't yet figure out how to make NetBSD get address over
-DHCP from my host machine. I will update once I figure it out. Now to
-make the connection address persistent over reboots you need to create
-a file by name <em>/etc/ifconfg.&lt;interface&gt;</em>. Replace <em>interface</em> with a
-proper interface on your running NetBSD. In my case this file is
-<em>/etc/ifconfig.wm0</em> and has following content.:</p>
-<pre class="literal-block">
-192.168.2.2 netmask 0xffffff00 media autoselect
-</pre>
-<p>Set the DNS server as host by adding file <em>/etc/resolv.conf</em> with
-following content.:</p>
-<pre class="literal-block">
-nameserver 192.168.2.1
-</pre>
-<p>After this you need to do NAT/masquerading using iptables. Just copy
-following script to a file and execute it as root</p>
-<div class="highlight"><pre><span></span><span class="ch">#!/bin/sh</span>
-
-<span class="c1"># Restart the dnsmasq</span>
-/etc/init.d/dnsmasq<span class="w"> </span>restart
-
-<span class="c1"># Set nat rules in iptables</span>
-iptables<span class="w"> </span>--flush
-iptables<span class="w"> </span>--table<span class="w"> </span>nat<span class="w"> </span>--flush
-iptables<span class="w"> </span>--delete-chain
-iptables<span class="w"> </span>--table<span class="w"> </span>nat<span class="w"> </span>--delete-chain
-
-<span class="c1"># Replace accordingly usb0 with ppp0 for 3G</span>
-iptables<span class="w"> </span>--table<span class="w"> </span>nat<span class="w"> </span>--append<span class="w"> </span>POSTROUTING<span class="w"> </span>--out-interface<span class="w"> </span>eth1<span class="w"> </span>-j<span class="w"> </span>MASQUERADE
-iptables<span class="w"> </span>--append<span class="w"> </span>FORWARD<span class="w"> </span>--in-interface<span class="w"> </span>vdetap<span class="w"> </span>-j<span class="w"> </span>ACCEPT
-
-<span class="c1"># Enable IP forwarding in Kernel</span>
-sysctl<span class="w"> </span>-w<span class="w"> </span>net.ipv4.ip_forward<span class="o">=</span><span class="m">1</span>
-</pre></div>
-<p>With the above setup you will be able to get DNS resolution even after
-you reboot the Qemu instance but Internet connection will not work
-untill you run the <tt class="docutils literal">route</tt> command I mentioned above. I still didn't
-figure out how to persist route but I will update it here once I
-figure it out.</p>
-<blockquote>
-Note that you won't be able to SSH as root to NetBSD (may be its
-configured to not allow by default), so you would need to create a
-normal user before trying to SSH from host to guest. Also make sure
-you add the user to <em>wheel</em> group to allow him execute su command.</blockquote>
-<p>So now I've NetBSD running on my laptop with mere 256M ram and its
-amazingly fast even at such low RAM. I've created a new user and can
-SSH into it from host machine and use it just like I use a
-server!. I will put up the notes of my BSD adventure here
-periodically.</p>
-<p>The feeling of using a BSD is amazing :-)</p>
-<blockquote>
-<strong>Update</strong>: I forgot to add masquerading step, I've added it
-now.</blockquote>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      debian, 
-      netbsd, 
-      networking, 
-      qemu, 
-      vde, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+</code></pre><p>We can use <em>dnsmasq</em> as a DHCP server for the <em>vdetap</em> interface, but I&rsquo;m not gonna explain the configuration of <em>dnsmasq</em> here. Run the below command to get vdetap up</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell-session data-lang=shell-session><span class=line><span class=cl><span class=go>modprobe tun
+</span></span></span><span class=line><span class=cl><span class=go>ifup vdetap
+</span></span></span><span class=line><span class=cl><span class=go>/etc/init.d/dnsmasq restart 
+</span></span></span><span class=line><span class=cl><span class=go>newgrp vde2-net # run as user starting Qemu VM&#39;s
+</span></span></span></code></pre></div><p>I couldn&rsquo;t get successful output for <em>newgrp</em> command, I was getting some <code>crypt: Invalid argument</code> output. But I could still get network working on NetBSD so I considered to ignore that for now.</p><p>Now start the NetBSD qemu instance running using following command</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell-session data-lang=shell-session><span class=line><span class=cl><span class=gp>$</span> qemu-system-x86_64 -m 256M -hda <span class=se>\
+</span></span></span><span class=line><span class=cl><span class=go>     /mnt/kailash/BSDWorld/netbsd-disk.img \
+</span></span></span><span class=line><span class=cl><span class=go>     -net nic -net vde,sock=/var/run/vde2/vdetap.ctl -display curses
+</span></span></span></code></pre></div><p>Once the system is up login using <em>root</em> user, NetBSD will warn you for this and suggest to create another user but for now ignore it. To find the network interface in NetBSD just run the usual <em>ifconfig</em> command. In my case interface is named <em>wm0</em>.</p><p>First step will be configuring the IP address for your interface and setting up the gateway route. Run the below command for this purpose</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell-session data-lang=shell-session><span class=line><span class=cl><span class=gp>#</span> ifconfig wm0 192.168.2.2 netmask 255.255.255.0
+</span></span><span class=line><span class=cl><span class=gp>#</span> route add default 192.168.2.1
+</span></span></code></pre></div><p>Note that I added gateway as IP address of vdetap on my host machine. Now try pinging the host and even you can try ssh to host system.</p><p>But note that this is not persistent over the reboots and for some reason I didn&rsquo;t yet figure out how to make NetBSD get address over DHCP from my host machine. I will update once I figure it out. Now to make the connection address persistent over reboots you need to create a file by name <em>/etc/ifconfg.&lt;interface></em>. Replace <em>interface</em> with a proper interface on your running NetBSD. In my case this file is <em>/etc/ifconfig.wm0</em> and has following content.:</p><pre><code>192.168.2.2 netmask 0xffffff00 media autoselect
+</code></pre><p>Set the DNS server as host by adding file <em>/etc/resolv.conf</em> with following content.:</p><pre><code>nameserver 192.168.2.1
+</code></pre><p>After this you need to do NAT/masquerading using iptables. Just copy following script to a file and execute it as root</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl><span class=cp>#!/bin/sh
+</span></span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Restart the dnsmasq</span>
+</span></span><span class=line><span class=cl>/etc/init.d/dnsmasq restart
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Set nat rules in iptables</span>
+</span></span><span class=line><span class=cl>iptables --flush
+</span></span><span class=line><span class=cl>iptables --table nat --flush
+</span></span><span class=line><span class=cl>iptables --delete-chain
+</span></span><span class=line><span class=cl>iptables --table nat --delete-chain
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Replace accordingly usb0 with ppp0 for 3G</span>
+</span></span><span class=line><span class=cl>iptables --table nat --append POSTROUTING --out-interface eth1 -j MASQUERADE
+</span></span><span class=line><span class=cl>iptables --append FORWARD --in-interface vdetap -j ACCEPT
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Enable IP forwarding in Kernel</span>
+</span></span><span class=line><span class=cl>sysctl -w net.ipv4.ip_forward<span class=o>=</span><span class=m>1</span>
+</span></span></code></pre></div><p>With the above setup you will be able to get DNS resolution even after you reboot the Qemu instance but Internet connection will not work untill you run the <code>route</code> command I mentioned above. I still didn&rsquo;t figure out how to persist route but I will update it here once I figure it out.</p><blockquote><p>Note that you won&rsquo;t be able to SSH as root to NetBSD (may be its configured to not allow by default), so you would need to create a normal user before trying to SSH from host to guest. Also make sure you add the user to <em>wheel</em> group to allow him execute su command.</p></blockquote><p>So now I&rsquo;ve NetBSD running on my laptop with mere 256M ram and its amazingly fast even at such low RAM. I&rsquo;ve created a new user and can SSH into it from host machine and use it just like I use a server!. I will put up the notes of my BSD adventure here periodically.</p><p>The feeling of using a BSD is amazing :-)</p><blockquote><p><strong>Update</strong>: I forgot to add masquerading step, I&rsquo;ve added it now.</p></blockquote></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li><li><a href=https://copyninja.in/tags/netbsd.html>Netbsd</a></li><li><a href=https://copyninja.in/tags/qemu.html>Qemu</a></li><li><a href=https://copyninja.in/tags/vde.html>Vde</a></li><li><a href=https://copyninja.in/tags/networking.html>Networking</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/workaround-gotypesystems.html><span class=title>« Prev</span>
+<span>Working around type system of Go with unsafe</span>
+</a><a class=next href=https://copyninja.in/blog/comressed-response.html><span class=title>Next »</span>
+<span>Gzipped response for CSS/JS with Apache and mod_uwsgi</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

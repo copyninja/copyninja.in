@@ -1,174 +1,22 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Mount ordering and automount options in systemd </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="systemd" />
-    <meta name="tags" content="fstab" />
-    <meta name="tags" content="automount" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/systemd_automount_entry.html">Mount ordering and automount options in systemd</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Dec 13, 2015
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>Just to give a brief recap of why I'm writing this post, I've to
-describe a brief encounter I had with systemd which rendered my system
-unbootable. I first felt its systemd's problem but later figured out
-it was my mistake. So below is brief story divided into 2 sections
-<em>Problem</em> and <em>Solution</em>. Here <em>Problem</em> describes issue I faced with
-systemd and <em>Solution</em> discusses the <em>.mount</em> and <em>.automount</em> suffix
-files used by systemd.</p>
-<div class="section" id="problem">
-<h2>Problem</h2>
-<p>I have several local bin folders and I don't want to modify <em>PATH</em>
-environment variable adding every other folder path. I first started
-using <em>aufs</em> as alternative to symlinks or modifying <em>PATH</em>
-variable. Recently I learnt about much more light weight union fs which is
-in kernel, <em>overlayfs</em>. And Google led me to Arch wiki article which
-showed me a fstab entry like below</p>
-<div class="highlight"><pre><span></span>overlay        /usr/local/bin        overlay noauto,x-systemd.automount,lowerdir=/home/vasudev/Documents/utilities/bin,upperdir=/home/vasudev/Documents/utilities/jonas-bin,workdir=/home/vasudev/Documents/utilities/bin-overlay    0       0
-</pre></div>
-<p>And after adding this entry, on next reboot systemd is not able to
-mount my LVM home and swap partition. It does however mount root
-partition. It gives me emergency target but login never returns. So
-without any alternative I had to reinstall the system. But funnily
-enough I started encountering the same issue (yeah after I had added
-above entry into fstab). Yeah that time I never thought that its
-culprit. My friend Ritesh finally got my system booting after the
-weird x-systemd.automount option. I never investigated further that
-time on why this problem occurred.</p>
-</div>
-<div class="section" id="solution">
-<h2>Solution</h2>
-<p>After re-encounter with similar problem and some other project I read
-the manual on <em>systemd.mount</em>, <em>systemd-fstab-generator</em> and
-<em>systemd.automount</em> and I had some understanding of what really went
-wrong in my case above.</p>
-<p>So now let us see what really is happening. All the above happened
-because, <em>systemd translates the /etc/fstab into .mount units at run
-time using systemd-fstab-generator</em>. Every entry in fstab translates
-into a file named after the mount point. The <em>/</em> in the path of the
-mount point is replaced by a <em>-</em>. So <em>/</em> mount point is named as
-<em>-.mount</em> and <em>/home</em> is named as <em>home.mount</em> and <em>/boot</em> becomes
-<em>boot.mount</em>. All these files can be seen in directory
-<em>/run/systemd/generator</em>. And all these mount points are needed by
-<em>local-fs.target</em> , if any of these mount points fail,
-<em>local-fs.target</em> fails. And if <em>local-fs.target</em> fails it will invoke
-<em>emergency.target</em>.</p>
-<p><em>systemd-fstab-generator</em> manual suggests the ordering information in
-<em>/etc/fstab</em> is discarded. That means if you have union mounts, bind
-mounts or fuse mounts in the fstab which is normally at end of fstab
-and uses path from /home or some other device mount points it will
-fail to get mounted. This happens because <em>systemd-fstab-generator</em>
-didn't  consider the ordering in fstab. This is what happened in my
-case my <em>overlay</em> mount point which is <em>usr-local-bin.mount</em> was some
-how happened to be tried before <em>home.mount</em> because there is no
-explicit dependency like <em>Requires=</em> or <em>After=</em> was declared. When
-systemd tried to mount it the path required under /home were not
-really present hence failed which in return invoked <em>emergency.target</em>
-as <em>usr-local-bin.mount</em> is <em>Requires=</em> dependency for
-<em>local-fs.target</em>.</p>
-<p>Now what I didn't understand is why <em>emregency.target</em> never gave me
-the root shell after entering login information. I feel that this part
-is unrelated to the problem I described above and is some other bug.</p>
-<p>To over come this what we can do is provided <em>systemd-fstab-generator</em>
-some information on dependency of each mount point. <em>systemd.mount</em>
-manual page suggests several such options. One which I used in my case
-is <em>x-systemd.requires</em> which should be placed in options column of
-fstab and specify the mount point which is needed before it has to be
-mounted. So my overlay fs entry translates to something like below</p>
-<div class="highlight"><pre><span></span>overlay        /usr/local/bin        overlay noauto,x-systemd.requires=/home,x-systemd.automount,lowerdir=/home/vasudev/Documents/utilities/bin,upperdir=/home/vasudev/Documents/utilities/jonas-bin,workdir=/home/vasudev/Documents/utilities/bin-overlay   0       0
-</pre></div>
-<p>There is another special option called <em>x-systemd.automount</em> this will
-make systemd-fstab-generator to create a <em>.automount</em> file for this
-mount point. What does <em>systemd.automount</em> do? It achieves on-demand
-file mounting and parallelized file system mounting. Something similar
-to <em>systemd.socket</em> the file system will be mounted when you access
-the mount point for first time.</p>
-<p>So now if you try to see dependency of usr-local-bin.mount you will
-see following.</p>
-<div class="highlight"><pre><span></span>systemctl<span class="w"> </span>show<span class="w"> </span>-p<span class="w"> </span>After<span class="w"> </span>usr-local-bin.mount
-<span class="nv">After</span><span class="o">=</span>-.mount<span class="w"> </span>systemd-journald.socket<span class="w"> </span>local-fs-pre.target<span class="w"> </span>system.slice<span class="w"> </span>usr-local-bin.automount
-</pre></div>
-<p>This means now <em>usr-local-bin.mount</em> depends on
-<em>usr-local-bin.automount</em>. And let us see what usr-local-bin.automount
-needs.</p>
-<div class="highlight"><pre><span></span>systemctl<span class="w"> </span>show<span class="w"> </span>-p<span class="w"> </span>Requires<span class="w"> </span>usr-local-bin.automount
-<span class="nv">Requires</span><span class="o">=</span>-.mount<span class="w"> </span>home.mount
-
-systemctl<span class="w"> </span>show<span class="w"> </span>-p<span class="w"> </span>After<span class="w"> </span>usr-local-bin.automount
-<span class="nv">After</span><span class="o">=</span>-.mount<span class="w"> </span>home.mount
-</pre></div>
-<p>So clearly <em>usr-local-bin.automount</em> is activated after <em>-.mount</em> and
-<em>home.mount</em> is activated. Similar can be done for any bind mounts or
-fuse mounts which require other mount points before it can be
-mounted. Also note that <em>x-systemd.autmount</em> is not mandatory option
-for declaring dependencies, I used it just to make sure
-<em>/usr/local/bin</em> is mounted only when its really needed.</p>
-</div>
-<div class="section" id="conclusion">
-<h2>Conclusion</h2>
-<p>A lot of traditional way has been changed by systemd. I never
-understood why my system failed to boot in first place this happened
-because I was not really aware of how systemd works and was trying to
-debug the problem with traditional approach. So there is really a
-learning curve involved for every sysadmin out there who is going to
-use systemd. Most of them will read documentation before hand but
-others like me will learn after having a situation like above. :-).</p>
-<p>So systemd interfering into /etc/fstab is good?. I don't know but
-since systemd parallelizes  the boot procedure something like this is
-really needed. Is there a way to make systemd not touch
-/etc/fstab?. Yes there is you need to pass <em>fstab=0</em> option in kernel
-command line and systemd-fstab-generator doesn't create any .mount or
-.swap files from your /etc/fstab.</p>
-<p><strong>!NB Also it looks like x-systemd.requires option was introduced
-recently and is not available in systemd &lt;= 215 which is default in
-Jessie. So how do you declare dependencies in Jessie system?. I don't
-have any answer!. I did read that x-systemd.automount which is
-available in those versions of systemd can be used, but I'm yet to
-experiment this. If it succeeds I will write a post on it.</strong></p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      automount, 
-      fstab, 
-      systemd, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Mount ordering and automount options in systemd | Random Ramblings</title><meta name=description content="Brief notes on systemd.mount and systemd.autmount features."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/systemd_automount_entry.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/systemd_automount_entry.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/systemd_automount_entry.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Mount ordering and automount options in systemd"><meta property="og:description" content="Brief notes on systemd.mount and systemd.autmount features."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2015-12-13T15:13:00+05:30"><meta property="article:modified_time" content="2015-12-13T15:13:00+05:30"><meta property="article:tag" content="Systemd"><meta property="article:tag" content="Fstab"><meta property="article:tag" content="Automount"><meta name=twitter:card content="summary"><meta name=twitter:title content="Mount ordering and automount options in systemd"><meta name=twitter:description content="Brief notes on systemd.mount and systemd.autmount features."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Mount ordering and automount options in systemd","item":"https://copyninja.in/blog/systemd_automount_entry.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Mount ordering and automount options in systemd","name":"Mount ordering and automount options in systemd","description":"Brief notes on systemd.mount and systemd.autmount features.","keywords":["systemd","fstab","automount"],"articleBody":"Just to give a brief recap of why I’m writing this post, I’ve to describe a brief encounter I had with systemd which rendered my system unbootable. I first felt its systemd’s problem but later figured out it was my mistake. So below is brief story divided into 2 sections Problem and Solution. Here Problem describes issue I faced with systemd and Solution discusses the .mount and .automount suffix files used by systemd.\nProblem I have several local bin folders and I don’t want to modify PATH environment variable adding every other folder path. I first started using aufs as alternative to symlinks or modifying PATH variable. Recently I learnt about much more light weight union fs which is in kernel, overlayfs. And Google led me to Arch wiki article which showed me a fstab entry like below\noverlay /usr/local/bin overlay noauto,x-systemd.automount,lowerdir=/home/vasudev/Documents/utilities/bin,upperdir=/home/vasudev/Documents/utilities/jonas-bin,workdir=/home/vasudev/Documents/utilities/bin-overlay 0 0 And after adding this entry, on next reboot systemd is not able to mount my LVM home and swap partition. It does however mount root partition. It gives me emergency target but login never returns. So without any alternative I had to reinstall the system. But funnily enough I started encountering the same issue (yeah after I had added above entry into fstab). Yeah that time I never thought that its culprit. My friend Ritesh finally got my system booting after the weird x-systemd.automount option. I never investigated further that time on why this problem occurred.\nSolution After re-encounter with similar problem and some other project I read the manual on systemd.mount, systemd-fstab-generator and systemd.automount and I had some understanding of what really went wrong in my case above.\nSo now let us see what really is happening. All the above happened because, systemd translates the /etc/fstab into .mount units at run time using systemd-fstab-generator. Every entry in fstab translates into a file named after the mount point. The / in the path of the mount point is replaced by a -. So / mount point is named as -.mount and /home is named as home.mount and /boot becomes boot.mount. All these files can be seen in directory /run/systemd/generator. And all these mount points are needed by local-fs.target , if any of these mount points fail, local-fs.target fails. And if local-fs.target fails it will invoke emergency.target.\nsystemd-fstab-generator manual suggests the ordering information in /etc/fstab is discarded. That means if you have union mounts, bind mounts or fuse mounts in the fstab which is normally at end of fstab and uses path from /home or some other device mount points it will fail to get mounted. This happens because systemd-fstab-generator didn’t consider the ordering in fstab. This is what happened in my case my overlay mount point which is usr-local-bin.mount was some how happened to be tried before home.mount because there is no explicit dependency like Requires= or After= was declared. When systemd tried to mount it the path required under /home were not really present hence failed which in return invoked emergency.target as usr-local-bin.mount is Requires= dependency for local-fs.target.\nNow what I didn’t understand is why emregency.target never gave me the root shell after entering login information. I feel that this part is unrelated to the problem I described above and is some other bug.\nTo over come this what we can do is provided systemd-fstab-generator some information on dependency of each mount point. systemd.mount manual page suggests several such options. One which I used in my case is x-systemd.requires which should be placed in options column of fstab and specify the mount point which is needed before it has to be mounted. So my overlay fs entry translates to something like below\noverlay /usr/local/bin overlay noauto,x-systemd.requires=/home,x-systemd.automount,lowerdir=/home/vasudev/Documents/utilities/bin,upperdir=/home/vasudev/Documents/utilities/jonas-bin,workdir=/home/vasudev/Documents/utilities/bin-overlay 0 0 There is another special option called x-systemd.automount this will make systemd-fstab-generator to create a .automount file for this mount point. What does systemd.automount do? It achieves on-demand file mounting and parallelized file system mounting. Something similar to systemd.socket the file system will be mounted when you access the mount point for first time.\nSo now if you try to see dependency of usr-local-bin.mount you will see following.\nsystemctl show -p After usr-local-bin.mount After=-.mount systemd-journald.socket local-fs-pre.target system.slice usr-local-bin.automount This means now usr-local-bin.mount depends on usr-local-bin.automount. And let us see what usr-local-bin.automount needs.\nsystemctl show -p Requires usr-local-bin.automount Requires=-.mount home.mount systemctl show -p After usr-local-bin.automount After=-.mount home.mount So clearly usr-local-bin.automount is activated after -.mount and home.mount is activated. Similar can be done for any bind mounts or fuse mounts which require other mount points before it can be mounted. Also note that x-systemd.autmount is not mandatory option for declaring dependencies, I used it just to make sure /usr/local/bin is mounted only when its really needed.\nConclusion A lot of traditional way has been changed by systemd. I never understood why my system failed to boot in first place this happened because I was not really aware of how systemd works and was trying to debug the problem with traditional approach. So there is really a learning curve involved for every sysadmin out there who is going to use systemd. Most of them will read documentation before hand but others like me will learn after having a situation like above. :-).\nSo systemd interfering into /etc/fstab is good?. I don’t know but since systemd parallelizes the boot procedure something like this is really needed. Is there a way to make systemd not touch /etc/fstab?. Yes there is you need to pass fstab=0 option in kernel command line and systemd-fstab-generator doesn’t create any .mount or .swap files from your /etc/fstab.\n!NB Also it looks like x-systemd.requires option was introduced recently and is not available in systemd \u003c= 215 which is default in Jessie. So how do you declare dependencies in Jessie system?. I don’t have any answer!. I did read that x-systemd.automount which is available in those versions of systemd can be used, but I’m yet to experiment this. If it succeeds I will write a post on it.\n","wordCount":"988","inLanguage":"en","datePublished":"2015-12-13T15:13:00+05:30","dateModified":"2015-12-13T15:13:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/systemd_automount_entry.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Mount ordering and automount options in systemd</h1><div class=post-meta><span title=2015-12-13T15:13:00+05:30>December 13, 2015</span>&nbsp;·&nbsp;<span>5 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#problem aria-label=Problem>Problem</a></li><li><a href=#solution aria-label=Solution>Solution</a></li><li><a href=#conclusion aria-label=Conclusion>Conclusion</a></li></ul></div></details><div class="post-content md-content"><p>Just to give a brief recap of why I&rsquo;m writing this post, I&rsquo;ve to describe a brief encounter I had with systemd which rendered my system unbootable. I first felt its systemd&rsquo;s problem but later figured out it was my mistake. So below is brief story divided into 2 sections <em>Problem</em> and <em>Solution</em>. Here <em>Problem</em> describes issue I faced with systemd and <em>Solution</em> discusses the <em>.mount</em> and <em>.automount</em> suffix files used by systemd.</p><h1 id=problem>Problem<a hidden class=anchor aria-hidden=true href=#problem>#</a></h1><p>I have several local bin folders and I don&rsquo;t want to modify <em>PATH</em> environment variable adding every other folder path. I first started using <em>aufs</em> as alternative to symlinks or modifying <em>PATH</em> variable. Recently I learnt about much more light weight union fs which is in kernel, <em>overlayfs</em>. And Google led me to Arch wiki article which showed me a fstab entry like below</p><pre tabindex=0><code class=language-fstab data-lang=fstab>overlay    /usr/local/bin    overlay noauto,x-systemd.automount,lowerdir=/home/vasudev/Documents/utilities/bin,upperdir=/home/vasudev/Documents/utilities/jonas-bin,workdir=/home/vasudev/Documents/utilities/bin-overlay    0   0
+</code></pre><p>And after adding this entry, on next reboot systemd is not able to mount my LVM home and swap partition. It does however mount root partition. It gives me emergency target but login never returns. So without any alternative I had to reinstall the system. But funnily enough I started encountering the same issue (yeah after I had added above entry into fstab). Yeah that time I never thought that its culprit. My friend Ritesh finally got my system booting after the weird x-systemd.automount option. I never investigated further that time on why this problem occurred.</p><h1 id=solution>Solution<a hidden class=anchor aria-hidden=true href=#solution>#</a></h1><p>After re-encounter with similar problem and some other project I read the manual on <em>systemd.mount</em>, <em>systemd-fstab-generator</em> and <em>systemd.automount</em> and I had some understanding of what really went wrong in my case above.</p><p>So now let us see what really is happening. All the above happened because, <em>systemd translates the /etc/fstab into .mount units at run time using systemd-fstab-generator</em>. Every entry in fstab translates into a file named after the mount point. The <em>/</em> in the path of the mount point is replaced by a <em>-</em>. So <em>/</em> mount point is named as <em>-.mount</em> and <em>/home</em> is named as <em>home.mount</em> and <em>/boot</em> becomes <em>boot.mount</em>. All these files can be seen in directory <em>/run/systemd/generator</em>. And all these mount points are needed by <em>local-fs.target</em> , if any of these mount points fail, <em>local-fs.target</em> fails. And if <em>local-fs.target</em> fails it will invoke <em>emergency.target</em>.</p><p><em>systemd-fstab-generator</em> manual suggests the ordering information in <em>/etc/fstab</em> is discarded. That means if you have union mounts, bind mounts or fuse mounts in the fstab which is normally at end of fstab and uses path from /home or some other device mount points it will fail to get mounted. This happens because <em>systemd-fstab-generator</em> didn&rsquo;t consider the ordering in fstab. This is what happened in my case my <em>overlay</em> mount point which is <em>usr-local-bin.mount</em> was some how happened to be tried before <em>home.mount</em> because there is no explicit dependency like <em>Requires=</em> or <em>After=</em> was declared. When systemd tried to mount it the path required under /home were not really present hence failed which in return invoked <em>emergency.target</em> as <em>usr-local-bin.mount</em> is <em>Requires=</em> dependency for <em>local-fs.target</em>.</p><p>Now what I didn&rsquo;t understand is why <em>emregency.target</em> never gave me the root shell after entering login information. I feel that this part is unrelated to the problem I described above and is some other bug.</p><p>To over come this what we can do is provided <em>systemd-fstab-generator</em> some information on dependency of each mount point. <em>systemd.mount</em> manual page suggests several such options. One which I used in my case is <em>x-systemd.requires</em> which should be placed in options column of fstab and specify the mount point which is needed before it has to be mounted. So my overlay fs entry translates to something like below</p><pre tabindex=0><code class=language-fstab data-lang=fstab>overlay    /usr/local/bin    overlay noauto,x-systemd.requires=/home,x-systemd.automount,lowerdir=/home/vasudev/Documents/utilities/bin,upperdir=/home/vasudev/Documents/utilities/jonas-bin,workdir=/home/vasudev/Documents/utilities/bin-overlay   0   0
+</code></pre><p>There is another special option called <em>x-systemd.automount</em> this will make systemd-fstab-generator to create a <em>.automount</em> file for this mount point. What does <em>systemd.automount</em> do? It achieves on-demand file mounting and parallelized file system mounting. Something similar to <em>systemd.socket</em> the file system will be mounted when you access the mount point for first time.</p><p>So now if you try to see dependency of usr-local-bin.mount you will see following.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>systemctl show -p After usr-local-bin.mount
+</span></span><span class=line><span class=cl><span class=nv>After</span><span class=o>=</span>-.mount systemd-journald.socket local-fs-pre.target system.slice usr-local-bin.automount
+</span></span></code></pre></div><p>This means now <em>usr-local-bin.mount</em> depends on <em>usr-local-bin.automount</em>. And let us see what usr-local-bin.automount needs.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>systemctl show -p Requires usr-local-bin.automount
+</span></span><span class=line><span class=cl><span class=nv>Requires</span><span class=o>=</span>-.mount home.mount
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>systemctl show -p After usr-local-bin.automount
+</span></span><span class=line><span class=cl><span class=nv>After</span><span class=o>=</span>-.mount home.mount
+</span></span></code></pre></div><p>So clearly <em>usr-local-bin.automount</em> is activated after <em>-.mount</em> and <em>home.mount</em> is activated. Similar can be done for any bind mounts or fuse mounts which require other mount points before it can be mounted. Also note that <em>x-systemd.autmount</em> is not mandatory option for declaring dependencies, I used it just to make sure <em>/usr/local/bin</em> is mounted only when its really needed.</p><h1 id=conclusion>Conclusion<a hidden class=anchor aria-hidden=true href=#conclusion>#</a></h1><p>A lot of traditional way has been changed by systemd. I never understood why my system failed to boot in first place this happened because I was not really aware of how systemd works and was trying to debug the problem with traditional approach. So there is really a learning curve involved for every sysadmin out there who is going to use systemd. Most of them will read documentation before hand but others like me will learn after having a situation like above. :-).</p><p>So systemd interfering into /etc/fstab is good?. I don&rsquo;t know but since systemd parallelizes the boot procedure something like this is really needed. Is there a way to make systemd not touch /etc/fstab?. Yes there is you need to pass <em>fstab=0</em> option in kernel command line and systemd-fstab-generator doesn&rsquo;t create any .mount or .swap files from your /etc/fstab.</p><p><strong>!NB Also it looks like x-systemd.requires option was introduced recently and is not available in systemd &lt;= 215 which is default in Jessie. So how do you declare dependencies in Jessie system?. I don&rsquo;t have any answer!. I did read that x-systemd.automount which is available in those versions of systemd can be used, but I&rsquo;m yet to experiment this. If it succeeds I will write a post on it.</strong></p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/systemd.html>Systemd</a></li><li><a href=https://copyninja.in/tags/fstab.html>Fstab</a></li><li><a href=https://copyninja.in/tags/automount.html>Automount</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/ordering_mount_in_jessie.html><span class=title>« Prev</span>
+<span>Ordering mount points in Jessie (systemd &lt; 220)</span>
+</a><a class=next href=https://copyninja.in/blog/port_forward_container.html><span class=title>Next »</span>
+<span>Forwarding host port to service in container</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

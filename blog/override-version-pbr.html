@@ -1,103 +1,31 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Overriding version information from setup.py with pbr </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="python" />
-    <meta name="tags" content="pbr" />
-    <meta name="tags" content="zfec" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/override-version-pbr.html">Overriding version information from setup.py with pbr</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Jul 16, 2017
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>I recently raised a <a class="reference external" href="https://github.com/tahoe-lafs/zfec/pull/5">pull request</a>
-on zfec for converting its python packaging from pure <cite>setup.py</cite> to <cite>pbr</cite> based.
-Today I got review from <em>Brian Warner</em> and one of the issue mentioned was
-<cite>python setup.py --version</cite> is not giving same output as previous version of
-<cite>setup.py</cite>.</p>
-<p>Previous version used <a class="reference external" href="https://github.com/warner/python-versioneer">versioneer</a> which extracts version
-information needed from VCS tags. Versioneer also provides flexibility of
-specifying type of VCS used, style of version, tag prefix (for VCS) etc. <cite>pbr</cite>
-also does extract version information from git tag but it expects git tag to be
-of format <em>tags/refs/x.y.z</em> format but <em>zfec</em> used a <cite>zfec-</cite> prefix to tag
-(example <em>zfec-1.4.24</em>) and <em>pbr</em> does not process this. End result, I get a
-version in format <em>0.0.devNN</em> where <em>NN</em> is number of commits in the repository
-from its inception.</p>
-<p>Me and Brian spent few hours trying to figure out a way to tell pbr that we
-would like to override version information it auto deduces, but there was none
-other than putting version string in <cite>PBR_VERSION</cite> environment variable. That
-documentation was contributed by me <a class="reference external" href="https://github.com/openstack-dev/pbr/commit/007f4ee2abf818b4b18b6e8347da1d4eb2e0ad9c">3 years back to pbr project.</a></p>
-<p>So finally I used <cite>versioneer</cite> to create a version string and put it in the
-environment variable <em>PBR_VERSION</em>.</p>
-<div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">versioneer</span>
-
-<span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">&#39;PBR_VERSION&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">versioneer</span><span class="o">.</span><span class="n">get_version</span><span class="p">()</span>
-
-<span class="o">...</span>
-<span class="n">setup</span><span class="p">(</span>
-    <span class="n">setup_requires</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;pbr&#39;</span><span class="p">],</span>
-    <span class="n">pbr</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">ext_modules</span><span class="o">=</span><span class="n">extensions</span>
-<span class="p">)</span>
-</pre></div>
-<p>And added below snippet to <em>setup.cfg</em> which is how versioneer can be configured
-with various information including tag prefixes.</p>
-<div class="highlight"><pre><span></span><span class="k">[versioneer]</span>
-<span class="na">VCS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">git</span>
-<span class="na">style</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">pep440</span>
-<span class="na">versionfile_source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">zfec/_version.py</span>
-<span class="na">versionfile_build</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">zfec/_version.py</span>
-<span class="na">tag_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">zfec-</span>
-<span class="na">parentdir_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">zfec-</span>
-</pre></div>
-<p>Though this work around gets the work done, it does not feel correct to set
-environment variable to change the logic of other part of same program. If you
-guys know the better way do let me know!. Also probably I should consider filing
-an feature request against <cite>pbr</cite> to provide a way to pass tag prefix for version
-calculation logic.</p>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      pbr, 
-      python, 
-      zfec, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Overriding version information from setup.py with pbr | Random Ramblings</title><meta name=description content="Post to explain a workaround I did to override version information detected by pbr for zfec upstream."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/override-version-pbr.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/override-version-pbr.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/override-version-pbr.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Overriding version information from setup.py with pbr"><meta property="og:description" content="Post to explain a workaround I did to override version information detected by pbr for zfec upstream."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2017-07-16T20:53:00+05:30"><meta property="article:modified_time" content="2017-07-16T20:53:00+05:30"><meta property="article:tag" content="Python"><meta property="article:tag" content="Pbr"><meta property="article:tag" content="Zfec"><meta name=twitter:card content="summary"><meta name=twitter:title content="Overriding version information from setup.py with pbr"><meta name=twitter:description content="Post to explain a workaround I did to override version information detected by pbr for zfec upstream."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Overriding version information from setup.py with pbr","item":"https://copyninja.in/blog/override-version-pbr.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Overriding version information from setup.py with pbr","name":"Overriding version information from setup.py with pbr","description":"Post to explain a workaround I did to override version information detected by pbr for zfec upstream.","keywords":["python","pbr","zfec"],"articleBody":"I recently raised a pull request on zfec for converting its python packaging from pure setup.py to pbr based. Today I got review from Brian Warner and one of the issue mentioned was python setup.py –version is not giving same output as previous version of setup.py.\nPrevious version used versioneer which extracts version information needed from VCS tags. Versioneer also provides flexibility of specifying type of VCS used, style of version, tag prefix (for VCS) etc. pbr also does extract version information from git tag but it expects git tag to be of format tags/refs/x.y.z format but zfec used a zfec- prefix to tag (example zfec-1.4.24) and pbr does not process this. End result, I get a version in format 0.0.devNN where NN is number of commits in the repository from its inception.\nMe and Brian spent few hours trying to figure out a way to tell pbr that we would like to override version information it auto deduces, but there was none other than putting version string in PBR_VERSION environment variable. That documentation was contributed by me 3 years back to pbr project.\nSo finally I used versioneer to create a version string and put it in the environment variable PBR_VERSION.\nimport os import versioneer os.environ['PBR_VERSION'] = versioneer.get_version() ... setup( setup_requires=['pbr'], pbr=True, ext_modules=extensions ) And added below snippet to setup.cfg which is how versioneer can be configured with various information including tag prefixes.\n[versioneer] VCS = git style = pep440 versionfile_source = zfec/_version.py versionfile_build = zfec/_version.py tag_prefix = zfec- parentdir_prefix = zfec- Though this work around gets the work done, it does not feel correct to set environment variable to change the logic of other part of same program. If you guys know the better way do let me know!. Also probably I should consider filing an feature request against pbr to provide a way to pass tag prefix for version calculation logic.\n","wordCount":"314","inLanguage":"en","datePublished":"2017-07-16T20:53:00+05:30","dateModified":"2017-07-16T20:53:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/override-version-pbr.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Overriding version information from setup.py with pbr</h1><div class=post-meta><span title=2017-07-16T20:53:00+05:30>July 16, 2017</span>&nbsp;·&nbsp;<span>2 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><div class="post-content md-content"><p>I recently raised a <a href=https://github.com/tahoe-lafs/zfec/pull/5>pull request</a> on zfec for converting its python packaging from pure <span class=title-ref>setup.py</span> to <span class=title-ref>pbr</span> based. Today I got review from <em>Brian Warner</em> and one of the issue mentioned was <span class=title-ref>python setup.py &ndash;version</span> is not giving same output as previous version of <span class=title-ref>setup.py</span>.</p><p>Previous version used <a href=https://github.com/warner/python-versioneer>versioneer</a> which extracts version information needed from VCS tags. Versioneer also provides flexibility of specifying type of VCS used, style of version, tag prefix (for VCS) etc. <span class=title-ref>pbr</span> also does extract version information from git tag but it expects git tag to be of format <em>tags/refs/x.y.z</em> format but <em>zfec</em> used a <span class=title-ref>zfec-</span> prefix to tag (example <em>zfec-1.4.24</em>) and <em>pbr</em> does not process this. End result, I get a version in format <em>0.0.devNN</em> where <em>NN</em> is number of commits in the repository from its inception.</p><p>Me and Brian spent few hours trying to figure out a way to tell pbr that we would like to override version information it auto deduces, but there was none other than putting version string in <span class=title-ref>PBR_VERSION</span> environment variable. That documentation was contributed by me <a href=https://github.com/openstack-dev/pbr/commit/007f4ee2abf818b4b18b6e8347da1d4eb2e0ad9c>3 years back to pbr project.</a></p><p>So finally I used <span class=title-ref>versioneer</span> to create a version string and put it in the environment variable <em>PBR_VERSION</em>.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=kn>import</span> <span class=nn>os</span>
+</span></span><span class=line><span class=cl><span class=kn>import</span> <span class=nn>versioneer</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=n>os</span><span class=o>.</span><span class=n>environ</span><span class=p>[</span><span class=s1>&#39;PBR_VERSION&#39;</span><span class=p>]</span> <span class=o>=</span> <span class=n>versioneer</span><span class=o>.</span><span class=n>get_version</span><span class=p>()</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=o>...</span>
+</span></span><span class=line><span class=cl><span class=n>setup</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>    <span class=n>setup_requires</span><span class=o>=</span><span class=p>[</span><span class=s1>&#39;pbr&#39;</span><span class=p>],</span>
+</span></span><span class=line><span class=cl>    <span class=n>pbr</span><span class=o>=</span><span class=kc>True</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>    <span class=n>ext_modules</span><span class=o>=</span><span class=n>extensions</span>
+</span></span><span class=line><span class=cl><span class=p>)</span>
+</span></span></code></pre></div><p>And added below snippet to <em>setup.cfg</em> which is how versioneer can be configured with various information including tag prefixes.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-ini data-lang=ini><span class=line><span class=cl><span class=k>[versioneer]</span>
+</span></span><span class=line><span class=cl><span class=na>VCS</span> <span class=o>=</span> <span class=s>git</span>
+</span></span><span class=line><span class=cl><span class=na>style</span> <span class=o>=</span> <span class=s>pep440</span>
+</span></span><span class=line><span class=cl><span class=na>versionfile_source</span> <span class=o>=</span> <span class=s>zfec/_version.py</span>
+</span></span><span class=line><span class=cl><span class=na>versionfile_build</span> <span class=o>=</span> <span class=s>zfec/_version.py</span>
+</span></span><span class=line><span class=cl><span class=na>tag_prefix</span> <span class=o>=</span> <span class=s>zfec-</span>
+</span></span><span class=line><span class=cl><span class=na>parentdir_prefix</span> <span class=o>=</span> <span class=s>zfec-</span>
+</span></span></code></pre></div><p>Though this work around gets the work done, it does not feel correct to set environment variable to change the logic of other part of same program. If you guys know the better way do let me know!. Also probably I should consider filing an feature request against <span class=title-ref>pbr</span> to provide a way to pass tag prefix for version calculation logic.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/python.html>Python</a></li><li><a href=https://copyninja.in/tags/pbr.html>Pbr</a></li><li><a href=https://copyninja.in/tags/zfec.html>Zfec</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/udp-server-as-generator.html><span class=title>« Prev</span>
+<span>Writing a UDP Broadcast Receiver as Python Iterator</span>
+</a><a class=next href=https://copyninja.in/blog/using-git2-debcargo.html><span class=title>Next »</span>
+<span>debcargo: Replacing subprocess crate with git2 crate</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

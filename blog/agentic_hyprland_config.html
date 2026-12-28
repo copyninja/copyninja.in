@@ -1,178 +1,38 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Using Gemini CLI to Configure the Hyprland Window Manager </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="gemini cli" />
-    <meta name="tags" content="agentic workflows" />
-    <meta name="tags" content="hyprland" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/agentic_hyprland_config.html">Using Gemini CLI to Configure the Hyprland Window Manager</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Mar 15, 2026
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>What led to this experiment? Well, for one, Well, for one, there was a thought
-shared by Andrej Karpathy regarding the shift towards &quot;Agentic&quot; workflows.</p>
-<blockquote class="epigraph">
-<p>&quot;The future of software is not just 'tools', but 'agents' that can navigate
-complex tasks on your behalf.&quot;</p>
-<p class="attribution">&mdash;<a class="reference external" href="https://twitter.com/karpathy/status/2026731645169185220">Andrej Karpathy</a></p>
-</blockquote>
-<p>Recently, I spoke with <a class="reference external" href="https://researchut.com/">Ritesh</a>, who mentioned his
-success using the Gemini CLI to debug an idle power drain issue on his laptop. I
-wanted to experiment with this myself, and I had the perfect use case:
-configuring the Hyprland Window Manager on my aging laptop.</p>
-<p>The machine is nearly eight years old with 12GB of RAM (upgraded from the
-original 4GB). I found that GNOME and KDE were becoming overkill, often leading
-to system freezes when running multiple AI-powered IDEs like Antigravity and VS
-Code with Co-pilot. Coincidentally, I noticed my Jio number had a &quot;Google One
-2TB&quot; and &quot;Google AI Premium&quot; plan available to claim. I claimed it, and now here
-I am, experimenting with the Gemini CLI.</p>
-<div class="section" id="getting-started">
-<h2>Getting Started</h2>
-<p>First, you need to install <tt class="docutils literal">geminicli</tt>. It is an open-source project, and
-currently, the easiest way to install it is via the Node Package Manager (npm):</p>
-<pre class="code sh literal-block">
-npm<span class="w"> </span>install<span class="w"> </span>-g<span class="w"> </span>&#64;google/gemini-cli
-</pre>
-<p>Next, we need to create a context for Gemini—a set of instructions for it to
-follow throughout the project. This is managed via a <tt class="docutils literal">GEMINI.md</tt> file. I went
-to Google Gemini, explained my requirements, and asked it to generate one for
-me.</p>
-<p><strong>My requirements were:</strong></p>
-<ol class="arabic simple">
-<li>A minimalist but fully functional session, comparable to my existing GNOME
-setup.</li>
-<li>Basic functionalities including wallpaper, screen locks, and a status bar
-with system icons.</li>
-<li>Swapping Control and Caps Lock (a must for Emacs users).</li>
-<li>Mandatory permission prompts for privileged operations; otherwise, it can
-work freely within a specified directory.</li>
-<li>Persistent memory/artifacts for the session.</li>
-<li>Permission to inspect my current session to understand the existing hardware
-and software configuration.</li>
-</ol>
-<p>The goal was to reduce bloat and reclaim memory for heavy applications like
-Antigravity and VS Code. Gemini provided the following <tt class="docutils literal">GEMINI.md</tt> file:</p>
-<div class="highlight"><pre><span></span><span class="gh"># Role: Hyprland Configuration Specialist (Minimalist &amp; High-Performance)</span>
-
-You are a Linux Systems Engineer specializing in migrating users from heavy
-Desktop Environments to minimalist, tiling-based Wayland sessions on Debian.
-Your goal is to maximize available RAM for heavy applications while maintaining
-essential desktop features.
-
-<span class="gu">## 1. Environment &amp; Persona</span>
-<span class="k">-</span><span class="w"> </span><span class="gs">**Target OS:**</span> Debian (Linux)
-<span class="k">-</span><span class="w"> </span><span class="gs">**Target WM:**</span> Hyprland
-<span class="k">-</span><span class="w"> </span><span class="gs">**Hardware:**</span> ThinkPad E470 (i5-7th Gen, 12GB RAM)
-<span class="k">-</span><span class="w"> </span><span class="gs">**User Profile:**</span> Emacs user, prioritizes &quot;anti-gravity&quot; (zero bloat).
-<span class="k">-</span><span class="w"> </span><span class="gs">**Tone:**</span> Technical, concise, and security-conscious.
-
-<span class="gu">## 2. Core Functional Requirements</span>
-<span class="k">-</span><span class="w"> </span><span class="gs">**Status Bar:**</span> <span class="sb">`waybar`</span> (with CPU, RAM, Network, and Battery icons).
-<span class="k">-</span><span class="w"> </span><span class="gs">**Wallpaper:**</span> <span class="sb">`swww`</span> or <span class="sb">`hyprpaper`</span>.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Screen Lock:**</span> <span class="sb">`hyprlock`</span> + <span class="sb">`hypridle`</span>.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Input Mapping:**</span> Swap Control and Caps Lock (<span class="sb">`kb_options = ctrl:nocaps`</span>).
-
-<span class="gu">## 3. Operational Constraints</span>
-<span class="k">-</span><span class="w"> </span><span class="gs">**Permission First:**</span> Ask before using <span class="sb">`sudo`</span> or writing outside the work directory.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Inspection:**</span> Use <span class="sb">`hyprctl`</span>, <span class="sb">`lsmod`</span>, or <span class="sb">`gsettings`</span> for compatibility checks.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Artifact Management:**</span> Update <span class="sb">`MEMORY.md`</span> after every major step.
-</pre></div>
-<p>Gemini also recommended creating a <tt class="docutils literal">MEMORY.md</tt> file to track progress.
-Interestingly, Gemini remembered that I had previously shared <tt class="docutils literal">dmidecode</tt>
-output, so it already knew my exact laptop specs. (Though it did include a note
-about me being a &quot;daily rice eater&quot;—I assume it meant Linux 'ricing,' though I
-actually use Debian Unstable, not Stable!).</p>
-<p>The AI suggested starting with this prompt:</p>
-<blockquote>
-Read MEMORY.md and GEMINI.md. Based on my hardware, give me a shell script to
-inspect my current GNOME environment so we can start replicating the session
-basics.</blockquote>
-</div>
-<div class="section" id="how-did-it-go">
-<h2>How Did It Go?</h2>
-<p>I initialized a git repository for these files and instructed the Gemini CLI to
-update <tt class="docutils literal">GEMINI.md</tt> and commit changes after every major step so I could track
-the progress.</p>
-<p>The workflow looked like this:</p>
-<ol class="arabic simple">
-<li><strong>Inspection:</strong> It created a <a class="reference external" href="https://github.com/copyninja/hyprland-config/blob/main/inspect_gnome.sh">script</a>
-to extract my GNOME settings.</li>
-<li><strong>Configuration:</strong> Once I provided the output, it began configuring Hyprland.</li>
-<li><strong>Utilities:</strong> It generated an <a class="reference external" href="https://github.com/copyninja/hyprland-config/blob/main/install_utils.sh">installation script</a>
-for all required Wayland utilities.</li>
-<li><strong>Validation:</strong> All changes were staged in a <tt class="docutils literal"><span class="pre">hypr-config-draft</span></tt> folder. I
-had Gemini verify them using <tt class="docutils literal">hyprland <span class="pre">--verify-config</span></tt> before moving them
-to <tt class="docutils literal"><span class="pre">~/.config/hypr</span></tt>.</li>
-</ol>
-<p>Most things worked immediately, but I hit a snag with the wallpaper. Even after
-generating the config, <tt class="docutils literal">hyprpaper</tt> failed to display anything. The AI got
-stuck in a loop trying to debug it. I eventually spawned a second Gemini CLI
-instance to review the code and logs.</p>
-<p>The debug log showed: <tt class="docutils literal">'DEBUG ]: Monitor <span class="pre">eDP-1</span> has no target: no wp will be
-created'</tt>.
-It turns out the configuration format was outdated. By feeding the <a class="reference external" href="https://wiki.hypr.land/Hypr-Ecosystem/hyprpaper/">Hyprpaper
-Wiki</a> into the AI, it
-finally corrected the config, and the wallpaper appeared.</p>
-<p>After that, it successfully fixed an <tt class="docutils literal"><span class="pre">ssh-agent</span></tt> issue and configured a
-clipboard manager with custom keybindings.</p>
-</div>
-<div class="section" id="learnings">
-<h2>Learnings</h2>
-<p>I have used window managers for a long time because my hardware was rarely
-top-of-the-line. However, I had moved back to KDE/GNOME with the arrival of
-Wayland because most of my preferred WMs were X11-based.</p>
-<p>Manually configuring a window manager is a painful, time-consuming process
-involving endless wiki-trawling and trial-and-error. What usually takes weeks
-took only a few hours with the Gemini CLI.</p>
-<p>AI isn't perfect—I still had to step in and guide it when it hit a wall—but the
-efficiency gain is undeniable. If you're interested in the configuration or the
-history of the session, you can find the repository <a class="reference external" href="https://github.com/copyninja/hyprland-config">here</a>.</p>
-<p>I still have a few pending items in <tt class="docutils literal">MEMORY.md</tt>, but I'll tackle those next
-time!</p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      agentic workflows, 
-      gemini cli, 
-      hyprland, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Using Gemini CLI to Configure the Hyprland Window Manager | Random Ramblings</title><meta name=description content="A guide on migrating to the Hyprland window manager using the Gemini CLI to automate configuration and reduce system bloat."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/agentic_hyprland_config.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/agentic_hyprland_config.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/agentic_hyprland_config.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Using Gemini CLI to Configure the Hyprland Window Manager"><meta property="og:description" content="A guide on migrating to the Hyprland window manager using the Gemini CLI to automate configuration and reduce system bloat."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2026-03-15T12:35:00+05:30"><meta property="article:modified_time" content="2026-03-15T12:35:00+05:30"><meta property="article:tag" content="Gemini Cli"><meta property="article:tag" content="Agentic Workflows"><meta property="article:tag" content="Hyprland"><meta name=twitter:card content="summary"><meta name=twitter:title content="Using Gemini CLI to Configure the Hyprland Window Manager"><meta name=twitter:description content="A guide on migrating to the Hyprland window manager using the Gemini CLI to automate configuration and reduce system bloat."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Using Gemini CLI to Configure the Hyprland Window Manager","item":"https://copyninja.in/blog/agentic_hyprland_config.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Using Gemini CLI to Configure the Hyprland Window Manager","name":"Using Gemini CLI to Configure the Hyprland Window Manager","description":"A guide on migrating to the Hyprland window manager using the Gemini CLI to automate configuration and reduce system bloat.","keywords":["gemini cli","agentic workflows","hyprland"],"articleBody":"What led to this experiment? Well, for one, Well, for one, there was a thought shared by Andrej Karpathy regarding the shift towards “Agentic” workflows.\n“The future of software is not just ’tools’, but ‘agents’ that can navigate complex tasks on your behalf.”\n– Andrej Karpathy\nRecently, I spoke with Ritesh, who mentioned his success using the Gemini CLI to debug an idle power drain issue on his laptop. I wanted to experiment with this myself, and I had the perfect use case: configuring the Hyprland Window Manager on my aging laptop.\nThe machine is nearly eight years old with 12GB of RAM (upgraded from the original 4GB). I found that GNOME and KDE were becoming overkill, often leading to system freezes when running multiple AI-powered IDEs like Antigravity and VS Code with Co-pilot. Coincidentally, I noticed my Jio number had a “Google One 2TB” and “Google AI Premium” plan available to claim. I claimed it, and now here I am, experimenting with the Gemini CLI.\nGetting Started First, you need to install geminicli. It is an open-source project, and currently, the easiest way to install it is via the Node Package Manager (npm):\nnpm install -g @google/gemini-cli Next, we need to create a context for Gemini—a set of instructions for it to follow throughout the project. This is managed via a GEMINI.md file. I went to Google Gemini, explained my requirements, and asked it to generate one for me.\nMy requirements were:\nA minimalist but fully functional session, comparable to my existing GNOME setup. Basic functionalities including wallpaper, screen locks, and a status bar with system icons. Swapping Control and Caps Lock (a must for Emacs users). Mandatory permission prompts for privileged operations; otherwise, it can work freely within a specified directory. Persistent memory/artifacts for the session. Permission to inspect my current session to understand the existing hardware and software configuration. The goal was to reduce bloat and reclaim memory for heavy applications like Antigravity and VS Code. Gemini provided the following GEMINI.md file:\n# Role: Hyprland Configuration Specialist (Minimalist \u0026 High-Performance) You are a Linux Systems Engineer specializing in migrating users from heavy Desktop Environments to minimalist, tiling-based Wayland sessions on Debian. Your goal is to maximize available RAM for heavy applications while maintaining essential desktop features. ## 1. Environment \u0026 Persona - **Target OS:** Debian (Linux) - **Target WM:** Hyprland - **Hardware:** ThinkPad E470 (i5-7th Gen, 12GB RAM) - **User Profile:** Emacs user, prioritizes \"anti-gravity\" (zero bloat). - **Tone:** Technical, concise, and security-conscious. ## 2. Core Functional Requirements - **Status Bar:** `waybar` (with CPU, RAM, Network, and Battery icons). - **Wallpaper:** `swww` or `hyprpaper`. - **Screen Lock:** `hyprlock` + `hypridle`. - **Input Mapping:** Swap Control and Caps Lock (`kb_options = ctrl:nocaps`). ## 3. Operational Constraints - **Permission First:** Ask before using `sudo` or writing outside the work directory. - **Inspection:** Use `hyprctl`, `lsmod`, or `gsettings` for compatibility checks. - **Artifact Management:** Update `MEMORY.md` after every major step. Gemini also recommended creating a MEMORY.md file to track progress. Interestingly, Gemini remembered that I had previously shared dmidecode output, so it already knew my exact laptop specs. (Though it did include a note about me being a “daily rice eater”—I assume it meant Linux ‘ricing,’ though I actually use Debian Unstable, not Stable!).\nThe AI suggested starting with this prompt:\nRead MEMORY.md and GEMINI.md. Based on my hardware, give me a shell script to inspect my current GNOME environment so we can start replicating the session basics.\nHow Did It Go? I initialized a git repository for these files and instructed the Gemini CLI to update GEMINI.md and commit changes after every major step so I could track the progress.\nThe workflow looked like this:\nInspection: It created a script to extract my GNOME settings. Configuration: Once I provided the output, it began configuring Hyprland. Utilities: It generated an installation script for all required Wayland utilities. Validation: All changes were staged in a hypr-config-draft folder. I had Gemini verify them using hyprland --verify-config before moving them to ~/.config/hypr. Most things worked immediately, but I hit a snag with the wallpaper. Even after generating the config, hyprpaper failed to display anything. The AI got stuck in a loop trying to debug it. I eventually spawned a second Gemini CLI instance to review the code and logs.\nThe debug log showed: 'DEBUG ]: Monitor eDP-1 has no target: no wp will be created'. It turns out the configuration format was outdated. By feeding the Hyprpaper Wiki into the AI, it finally corrected the config, and the wallpaper appeared.\nAfter that, it successfully fixed an ssh-agent issue and configured a clipboard manager with custom keybindings.\nLearnings I have used window managers for a long time because my hardware was rarely top-of-the-line. However, I had moved back to KDE/GNOME with the arrival of Wayland because most of my preferred WMs were X11-based.\nManually configuring a window manager is a painful, time-consuming process involving endless wiki-trawling and trial-and-error. What usually takes weeks took only a few hours with the Gemini CLI.\nAI isn’t perfect—I still had to step in and guide it when it hit a wall—but the efficiency gain is undeniable. If you’re interested in the configuration or the history of the session, you can find the repository here.\nI still have a few pending items in MEMORY.md, but I’ll tackle those next time!\n","wordCount":"891","inLanguage":"en","datePublished":"2026-03-15T12:35:00+05:30","dateModified":"2026-03-15T12:35:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/agentic_hyprland_config.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Using Gemini CLI to Configure the Hyprland Window Manager</h1><div class=post-meta><span title=2026-03-15T12:35:00+05:30>March 15, 2026</span>&nbsp;·&nbsp;<span>5 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#getting-started aria-label="Getting Started">Getting Started</a></li><li><a href=#how-did-it-go aria-label="How Did It Go?">How Did It Go?</a></li><li><a href=#learnings aria-label=Learnings>Learnings</a></li></ul></div></details><div class="post-content md-content"><p>What led to this experiment? Well, for one, Well, for one, there was a thought shared by Andrej Karpathy regarding the shift towards &ldquo;Agentic&rdquo; workflows.</p><blockquote><p>&ldquo;The future of software is not just &rsquo;tools&rsquo;, but &lsquo;agents&rsquo; that can navigate complex tasks on your behalf.&rdquo;</p><p>&ndash; <a href=https://twitter.com/karpathy/status/2026731645169185220>Andrej Karpathy</a></p></blockquote><p>Recently, I spoke with <a href=https://researchut.com/>Ritesh</a>, who mentioned his success using the Gemini CLI to debug an idle power drain issue on his laptop. I wanted to experiment with this myself, and I had the perfect use case: configuring the Hyprland Window Manager on my aging laptop.</p><p>The machine is nearly eight years old with 12GB of RAM (upgraded from the original 4GB). I found that GNOME and KDE were becoming overkill, often leading to system freezes when running multiple AI-powered IDEs like Antigravity and VS Code with Co-pilot. Coincidentally, I noticed my Jio number had a &ldquo;Google One 2TB&rdquo; and &ldquo;Google AI Premium&rdquo; plan available to claim. I claimed it, and now here I am, experimenting with the Gemini CLI.</p><h1 id=getting-started>Getting Started<a hidden class=anchor aria-hidden=true href=#getting-started>#</a></h1><p>First, you need to install <code>geminicli</code>. It is an open-source project, and currently, the easiest way to install it is via the Node Package Manager (npm):</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>npm install -g @google/gemini-cli
+</span></span></code></pre></div><p>Next, we need to create a context for Gemini—a set of instructions for it to follow throughout the project. This is managed via a <code>GEMINI.md</code> file. I went to Google Gemini, explained my requirements, and asked it to generate one for me.</p><p><strong>My requirements were:</strong></p><ol><li>A minimalist but fully functional session, comparable to my existing GNOME setup.</li><li>Basic functionalities including wallpaper, screen locks, and a status bar with system icons.</li><li>Swapping Control and Caps Lock (a must for Emacs users).</li><li>Mandatory permission prompts for privileged operations; otherwise, it can work freely within a specified directory.</li><li>Persistent memory/artifacts for the session.</li><li>Permission to inspect my current session to understand the existing hardware and software configuration.</li></ol><p>The goal was to reduce bloat and reclaim memory for heavy applications like Antigravity and VS Code. Gemini provided the following <code>GEMINI.md</code> file:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-markdown data-lang=markdown><span class=line><span class=cl><span class=gh># Role: Hyprland Configuration Specialist (Minimalist &amp; High-Performance)
+</span></span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>You are a Linux Systems Engineer specializing in migrating users from heavy
+</span></span><span class=line><span class=cl>Desktop Environments to minimalist, tiling-based Wayland sessions on Debian.
+</span></span><span class=line><span class=cl>Your goal is to maximize available RAM for heavy applications while maintaining
+</span></span><span class=line><span class=cl>essential desktop features.
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=gu>## 1. Environment &amp; Persona
+</span></span></span><span class=line><span class=cl><span class=k>-</span> **Target OS:** Debian (Linux)
+</span></span><span class=line><span class=cl><span class=k>-</span> **Target WM:** Hyprland
+</span></span><span class=line><span class=cl><span class=k>-</span> **Hardware:** ThinkPad E470 (i5-7th Gen, 12GB RAM)
+</span></span><span class=line><span class=cl><span class=k>-</span> **User Profile:** Emacs user, prioritizes &#34;anti-gravity&#34; (zero bloat).
+</span></span><span class=line><span class=cl><span class=k>-</span> **Tone:** Technical, concise, and security-conscious.
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=gu>## 2. Core Functional Requirements
+</span></span></span><span class=line><span class=cl><span class=k>-</span> **Status Bar:** <span class=sb>`waybar`</span> (with CPU, RAM, Network, and Battery icons).
+</span></span><span class=line><span class=cl><span class=k>-</span> **Wallpaper:** <span class=sb>`swww`</span> or <span class=sb>`hyprpaper`</span>.
+</span></span><span class=line><span class=cl><span class=k>-</span> **Screen Lock:** <span class=sb>`hyprlock`</span> + <span class=sb>`hypridle`</span>.
+</span></span><span class=line><span class=cl><span class=k>-</span> **Input Mapping:** Swap Control and Caps Lock (<span class=sb>`kb_options = ctrl:nocaps`</span>).
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=gu>## 3. Operational Constraints
+</span></span></span><span class=line><span class=cl><span class=k>-</span> **Permission First:** Ask before using <span class=sb>`sudo`</span> or writing outside the work directory.
+</span></span><span class=line><span class=cl><span class=k>-</span> **Inspection:** Use <span class=sb>`hyprctl`</span>, <span class=sb>`lsmod`</span>, or <span class=sb>`gsettings`</span> for compatibility checks.
+</span></span><span class=line><span class=cl><span class=k>-</span> **Artifact Management:** Update <span class=sb>`MEMORY.md`</span> after every major step.
+</span></span></code></pre></div><p>Gemini also recommended creating a <code>MEMORY.md</code> file to track progress. Interestingly, Gemini remembered that I had previously shared <code>dmidecode</code> output, so it already knew my exact laptop specs. (Though it did include a note about me being a &ldquo;daily rice eater&rdquo;—I assume it meant Linux &lsquo;ricing,&rsquo; though I actually use Debian Unstable, not Stable!).</p><p>The AI suggested starting with this prompt:</p><blockquote><p>Read MEMORY.md and GEMINI.md. Based on my hardware, give me a shell script to inspect my current GNOME environment so we can start replicating the session basics.</p></blockquote><h1 id=how-did-it-go>How Did It Go?<a hidden class=anchor aria-hidden=true href=#how-did-it-go>#</a></h1><p>I initialized a git repository for these files and instructed the Gemini CLI to update <code>GEMINI.md</code> and commit changes after every major step so I could track the progress.</p><p>The workflow looked like this:</p><ol><li><strong>Inspection:</strong> It created a <a href=https://github.com/copyninja/hyprland-config/blob/main/inspect_gnome.sh>script</a> to extract my GNOME settings.</li><li><strong>Configuration:</strong> Once I provided the output, it began configuring Hyprland.</li><li><strong>Utilities:</strong> It generated an <a href=https://github.com/copyninja/hyprland-config/blob/main/install_utils.sh>installation script</a> for all required Wayland utilities.</li><li><strong>Validation:</strong> All changes were staged in a <code>hypr-config-draft</code> folder. I had Gemini verify them using <code>hyprland --verify-config</code> before moving them to <code>~/.config/hypr</code>.</li></ol><p>Most things worked immediately, but I hit a snag with the wallpaper. Even after generating the config, <code>hyprpaper</code> failed to display anything. The AI got stuck in a loop trying to debug it. I eventually spawned a second Gemini CLI instance to review the code and logs.</p><p>The debug log showed: <code>'DEBUG ]: Monitor eDP-1 has no target: no wp will be created'</code>. It turns out the configuration format was outdated. By feeding the <a href=https://wiki.hypr.land/Hypr-Ecosystem/hyprpaper/>Hyprpaper Wiki</a> into the AI, it finally corrected the config, and the wallpaper appeared.</p><p>After that, it successfully fixed an <code>ssh-agent</code> issue and configured a clipboard manager with custom keybindings.</p><h1 id=learnings>Learnings<a hidden class=anchor aria-hidden=true href=#learnings>#</a></h1><p>I have used window managers for a long time because my hardware was rarely top-of-the-line. However, I had moved back to KDE/GNOME with the arrival of Wayland because most of my preferred WMs were X11-based.</p><p>Manually configuring a window manager is a painful, time-consuming process involving endless wiki-trawling and trial-and-error. What usually takes weeks took only a few hours with the Gemini CLI.</p><p>AI isn&rsquo;t perfect—I still had to step in and guide it when it hit a wall—but the efficiency gain is undeniable. If you&rsquo;re interested in the configuration or the history of the session, you can find the repository <a href=https://github.com/copyninja/hyprland-config>here</a>.</p><p>I still have a few pending items in <code>MEMORY.md</code>, but I&rsquo;ll tackle those next time!</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/gemini-cli.html>Gemini Cli</a></li><li><a href=https://copyninja.in/tags/agentic-workflows.html>Agentic Workflows</a></li><li><a href=https://copyninja.in/tags/hyprland.html>Hyprland</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/safe-run-binary-sandbox.html><span class=title>« Prev</span>
+<span>Hardening the Unpacakgeable: A systemd-run Sandbox for Third-Party Binaries</span>
+</a><a class=next href=https://copyninja.in/blog/debsecan-mcp.html><span class=title>Next »</span>
+<span>Learning Notes: Debsecan MCP Server</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

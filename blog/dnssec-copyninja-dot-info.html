@@ -1,134 +1,26 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Enabling DNSSEC for copyninja.info </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="dnssec" />
-    <meta name="tags" content="sysadmin" />
-    <meta name="tags" content="technology" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/dnssec-copyninja-dot-info.html">Enabling DNSSEC for copyninja.info</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on May 13, 2014
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>Recently I've been seeing lot of posts about DNSSEC on Internet and I
-thought  I should configure my domain to be secured by DNSSEC.</p>
-<p><strong>copyninja.info</strong> domain is now secured with DNSSEC you can verify
-this by <a class="reference external" href="http://dnssec-debugger.verisignlabs.com/copyninja.info">DNSSEC analyzer by Verisign</a> and <a class="reference external" href="http://dnsviz.net/d/copyninja.info/dnssec/">DNSViz</a> online tool or by
-installing <a class="reference external" href="http://dnssec-validator.cz/">DNSSEC validator addon</a> for
-your browser.</p>
-<p>There are good amount of tutorials and guides available to enable
-DNSSEC for your domain, still I want to note down steps I followed to
-here for the record (of course it will be helpful for me if I forget
-it ;-))</p>
-<p>First step will be installing <cite>bind9</cite> and <cite>dnssec-tools</cite> package, if
-you use aptitude installing <cite>dnssec-tools</cite> will pull down the <cite>bind9</cite>
-unless you have configured aptitude to not install the <strong>Recommends</strong>.</p>
-<p>Next setting up the zone file for your domain, for this first make a
-copy of /etc/bind/db.local as /etc/bind/db.example.com, replace
-example.com with your domain name. Now you need to add your zone
-records to the zone file.</p>
-<p>Next edit the /etc/bind/named.conf.local file and add following lines</p>
-<pre class="literal-block">
-zone &quot;example.com&quot; {
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Enabling DNSSEC for copyninja.info | Random Ramblings</title><meta name=description content="Post describes how I moved copyninja.info domain name records to DNSSEC."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/dnssec-copyninja-dot-info.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/dnssec-copyninja-dot-info.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/dnssec-copyninja-dot-info.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Enabling DNSSEC for copyninja.info"><meta property="og:description" content="Post describes how I moved copyninja.info domain name records to DNSSEC."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2014-05-13T20:30:00+05:30"><meta property="article:modified_time" content="2014-05-13T20:30:00+05:30"><meta property="article:tag" content="Dnssec"><meta property="article:tag" content="Sysadmin"><meta property="article:tag" content="Technology"><meta name=twitter:card content="summary"><meta name=twitter:title content="Enabling DNSSEC for copyninja.info"><meta name=twitter:description content="Post describes how I moved copyninja.info domain name records to DNSSEC."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Enabling DNSSEC for copyninja.info","item":"https://copyninja.in/blog/dnssec-copyninja-dot-info.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Enabling DNSSEC for copyninja.info","name":"Enabling DNSSEC for copyninja.info","description":"Post describes how I moved copyninja.info domain name records to DNSSEC.","keywords":["dnssec","sysadmin","technology"],"articleBody":"Recently I’ve been seeing lot of posts about DNSSEC on Internet and I thought I should configure my domain to be secured by DNSSEC.\ncopyninja.info domain is now secured with DNSSEC you can verify this by DNSSEC analyzer by Verisign and DNSViz online tool or by installing DNSSEC validator addon for your browser.\nThere are good amount of tutorials and guides available to enable DNSSEC for your domain, still I want to note down steps I followed to here for the record (of course it will be helpful for me if I forget it ;-))\nFirst step will be installing bind9 and dnssec-tools package, if you use aptitude installing dnssec-tools will pull down the bind9 unless you have configured aptitude to not install the Recommends.\nNext setting up the zone file for your domain, for this first make a copy of /etc/bind/db.local as /etc/bind/db.example.com, replace example.com with your domain name. Now you need to add your zone records to the zone file.\nNext edit the /etc/bind/named.conf.local file and add following lines\nzone \"example.com\" { type master; file \"/etc/bind/db.copyninja.info\"; allow-transfer {secondary;}; }; Here replace secondary with your secondary DNS servers, if you don’t have one you can ommit this but its always recommended to have secondary DNS servers for a zone, in cases when primary fails. After this we need to enable DNSSEC on bind, this is done by editing the file /etc/bind/named.conf.options. Add following lines into options section.\ndnssec-validation yes; dnssec-enable yes; dnssec-lookaside auto; A more explanation on this can be found on Linux Journal article.\nNow its time to create DNSSEC keys and sign your zone, more about different DNSSEC keys and records can be found in the Linux Journal Article on implementation.\nI used zonesigner utility from dnssec-tools which does job of signing and including KSK and ZSK keys into bind configuration which otherwise should be done manually. Here is the command line I used for generating keys, thanks to Jonas for this.\nmkdir -p /etc/bind/keys zonesigner -algorithm RSASHA256 -keydirectory /etc/bind/keys\\ -dsdir /etc/bind/keys -archivedir /etc/bind/keys/archive \\ /etc/bind/db.example.com Here we store our keys into /etc/bind/keys directory, and use RSASHA256 algorithm for key generation which is more stronger than the default used RSASHA1 (atleast thats what Jonas told me). This will create ZSK and KSK for the signing zone and creates a signed zone file db.example.com.signed in same directory as original zone file. Now all you need to do is replace the zone file from db.example.com to db.example.com.signed in file directive with your named.conf.local file.\nNote that this keys expire after 30 days so you need to resign your zone before 30 days. For resigning just run zonesigner from /etc/bind/keys. You can setup cron job to do this periodically.\nzonesigner -zone example.com /path/to/db.example.com Our signed zone is ready but we are not done yet! For DNSSEC to work others should trust your signed record for this you need to register your public keys with registrar for your domain and this can be done via your domain provider (in my case this is Gandi).\nYou need to check your domain name providers documentation on how to do this. For Gandi users there is a nice documentation.\nReference Linux Journal - DNSSEC concepts Linux Journal - DNSSEC implementation Signing your zone ","wordCount":"539","inLanguage":"en","datePublished":"2014-05-13T20:30:00+05:30","dateModified":"2014-05-13T20:30:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/dnssec-copyninja-dot-info.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Enabling DNSSEC for copyninja.info</h1><div class=post-meta><span title=2014-05-13T20:30:00+05:30>May 13, 2014</span>&nbsp;·&nbsp;<span>3 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#reference aria-label=Reference>Reference</a></li></ul></div></details><div class="post-content md-content"><p>Recently I&rsquo;ve been seeing lot of posts about DNSSEC on Internet and I thought I should configure my domain to be secured by DNSSEC.</p><p><strong>copyninja.info</strong> domain is now secured with DNSSEC you can verify this by <a href=http://dnssec-debugger.verisignlabs.com/copyninja.info>DNSSEC analyzer by Verisign</a> and <a href=http://dnsviz.net/d/copyninja.info/dnssec/>DNSViz</a> online tool or by installing <a href=http://dnssec-validator.cz/>DNSSEC validator addon</a> for your browser.</p><p>There are good amount of tutorials and guides available to enable DNSSEC for your domain, still I want to note down steps I followed to here for the record (of course it will be helpful for me if I forget it ;-))</p><p>First step will be installing <span class=title-ref>bind9</span> and <span class=title-ref>dnssec-tools</span> package, if you use aptitude installing <span class=title-ref>dnssec-tools</span> will pull down the <span class=title-ref>bind9</span> unless you have configured aptitude to not install the <strong>Recommends</strong>.</p><p>Next setting up the zone file for your domain, for this first make a copy of /etc/bind/db.local as /etc/bind/db.example.com, replace example.com with your domain name. Now you need to add your zone records to the zone file.</p><p>Next edit the /etc/bind/named.conf.local file and add following lines</p><pre><code>zone &quot;example.com&quot; {
     type master;
     file &quot;/etc/bind/db.copyninja.info&quot;;
     allow-transfer {secondary;};
 };
-</pre>
-<p>Here replace secondary with your secondary DNS servers, if you don't
-have one you can ommit this but its always recommended to have
-secondary DNS servers for a zone, in cases when primary fails. After
-this we need to enable DNSSEC on bind, this is done by editing the
-file /etc/bind/named.conf.options. Add following lines into
-<strong>options</strong> section.</p>
-<pre class="literal-block">
-dnssec-validation yes;
+</code></pre><p>Here replace secondary with your secondary DNS servers, if you don&rsquo;t have one you can ommit this but its always recommended to have secondary DNS servers for a zone, in cases when primary fails. After this we need to enable DNSSEC on bind, this is done by editing the file /etc/bind/named.conf.options. Add following lines into <strong>options</strong> section.</p><pre><code>dnssec-validation yes;
 dnssec-enable yes;
 dnssec-lookaside auto;
-</pre>
-<p>A more explanation on this can be found on <a class="reference external" href="http://www.linuxjournal.com/content/dnssec-part-ii-implementation">Linux Journal article</a>.</p>
-<p>Now its time to create DNSSEC keys and sign your zone, more about
-different DNSSEC keys and records can be found in the <a class="reference external" href="http://www.linuxjournal.com/content/dnssec-part-i-concepts">Linux Journal
-Article on implementation</a>.</p>
-<p>I used <cite>zonesigner</cite> utility from dnssec-tools which does job of
-signing and including KSK and ZSK keys into bind configuration which
-otherwise should be done manually. Here is the command line I used for
-generating keys, thanks to <a class="reference external" href="http://dr.jones.dk">Jonas</a> for this.</p>
-<div class="highlight"><pre><span></span>mkdir<span class="w"> </span>-p<span class="w"> </span>/etc/bind/keys
-zonesigner<span class="w"> </span>-algorithm<span class="w"> </span>RSASHA256<span class="w"> </span>-keydirectory<span class="w"> </span>/etc/bind/keys<span class="se">\</span>
-<span class="w">       </span>-dsdir<span class="w"> </span>/etc/bind/keys<span class="w"> </span>-archivedir<span class="w"> </span>/etc/bind/keys/archive<span class="w"> </span><span class="se">\</span>
-<span class="w">       </span>/etc/bind/db.example.com
-</pre></div>
-<p>Here we store our keys into /etc/bind/keys directory, and use
-<strong>RSASHA256</strong> algorithm for key generation which is more stronger than
-the default used RSASHA1 (atleast thats what Jonas told me). This will
-create ZSK and KSK for the signing zone and creates a signed zone file
-db.example.com.signed in same directory as original zone file. Now all
-you need to do is replace the zone file from db.example.com to
-db.example.com.signed in <em>file</em> directive with your <cite>named.conf.local</cite>
-file.</p>
-<blockquote>
-Note that this keys expire after 30 days so you need to resign your
-zone before 30 days. For resigning just run zonesigner from
-/etc/bind/keys. You can setup cron job to do this periodically.</blockquote>
-<div class="highlight"><pre><span></span>zonesigner<span class="w"> </span>-zone<span class="w"> </span>example.com<span class="w"> </span>/path/to/db.example.com
-</pre></div>
-<p>Our signed zone is ready but we are not done yet! For DNSSEC to work
-others should trust your signed record for this you need to register
-your public keys with registrar for your domain and this can be done
-via your domain provider (in my case this is Gandi).</p>
-<p>You need to check your domain name providers documentation on how to
-do this. For Gandi users there is a nice <a class="reference external" href="http://wiki.gandi.net/en/domains/dnssec">documentation</a>.</p>
-<div class="section" id="reference">
-<h2>Reference</h2>
-<ol class="arabic simple">
-<li><a class="reference external" href="http://www.linuxjournal.com/content/dnssec-part-i-concepts">Linux  Journal - DNSSEC concepts</a></li>
-<li><a class="reference external" href="http://www.linux-journal.com/content/dnssec-part-ii-implementation">Linux Journal - DNSSEC implementation</a></li>
-<li><a class="reference external" href="https://www.dnssec-tools.org/wiki/index.php/Sign_Your_Zone">Signing your zone</a></li>
-</ol>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      dnssec, 
-      sysadmin, 
-      technology, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+</code></pre><p>A more explanation on this can be found on <a href=http://www.linuxjournal.com/content/dnssec-part-ii-implementation>Linux Journal article</a>.</p><p>Now its time to create DNSSEC keys and sign your zone, more about different DNSSEC keys and records can be found in the <a href=http://www.linuxjournal.com/content/dnssec-part-i-concepts>Linux Journal Article on implementation</a>.</p><p>I used <span class=title-ref>zonesigner</span> utility from dnssec-tools which does job of signing and including KSK and ZSK keys into bind configuration which otherwise should be done manually. Here is the command line I used for generating keys, thanks to <a href=http://dr.jones.dk>Jonas</a> for this.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>mkdir -p /etc/bind/keys
+</span></span><span class=line><span class=cl>zonesigner -algorithm RSASHA256 -keydirectory /etc/bind/keys<span class=se>\
+</span></span></span><span class=line><span class=cl>   -dsdir /etc/bind/keys -archivedir /etc/bind/keys/archive <span class=se>\
+</span></span></span><span class=line><span class=cl>   /etc/bind/db.example.com
+</span></span></code></pre></div><p>Here we store our keys into /etc/bind/keys directory, and use <strong>RSASHA256</strong> algorithm for key generation which is more stronger than the default used RSASHA1 (atleast thats what Jonas told me). This will create ZSK and KSK for the signing zone and creates a signed zone file db.example.com.signed in same directory as original zone file. Now all you need to do is replace the zone file from db.example.com to db.example.com.signed in <em>file</em> directive with your <span class=title-ref>named.conf.local</span> file.</p><blockquote><p>Note that this keys expire after 30 days so you need to resign your zone before 30 days. For resigning just run zonesigner from /etc/bind/keys. You can setup cron job to do this periodically.</p></blockquote><div class=highlight><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>zonesigner -zone example.com /path/to/db.example.com
+</span></span></code></pre></div><p>Our signed zone is ready but we are not done yet! For DNSSEC to work others should trust your signed record for this you need to register your public keys with registrar for your domain and this can be done via your domain provider (in my case this is Gandi).</p><p>You need to check your domain name providers documentation on how to do this. For Gandi users there is a nice <a href=http://wiki.gandi.net/en/domains/dnssec>documentation</a>.</p><h1 id=reference>Reference<a hidden class=anchor aria-hidden=true href=#reference>#</a></h1><ol><li><a href=http://www.linuxjournal.com/content/dnssec-part-i-concepts>Linux Journal - DNSSEC concepts</a></li><li><a href=http://www.linux-journal.com/content/dnssec-part-ii-implementation>Linux Journal - DNSSEC implementation</a></li><li><a href=https://www.dnssec-tools.org/wiki/index.php/Sign_Your_Zone>Signing your zone</a></li></ol></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/dnssec.html>Dnssec</a></li><li><a href=https://copyninja.in/tags/sysadmin.html>Sysadmin</a></li><li><a href=https://copyninja.in/tags/technology.html>Technology</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/wsme-with-flask.html><span class=title>« Prev</span>
+<span>Using WSME with Flask microframework</span>
+</a><a class=next href=https://copyninja.in/blog/using-url-for-in-flask.html><span class=title>Next »</span>
+<span>Note to Self: How to use url_for in Flask application</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

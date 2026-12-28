@@ -1,114 +1,21 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Persisting resource control options for systemd-nspawn containers </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="systemd" />
-    <meta name="tags" content="systemd-nspawn" />
-    <meta name="tags" content="resource-control" />
-    <meta name="tags" content="containers" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/persist_resource_control.html">Persisting resource control options for systemd-nspawn containers</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Dec 15, 2015
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>In my previous <a class="reference external" href="https://copyninja.info/blog/taming_systemd_nsapwn.html">post on systemd-nspawn</a> I
-mentioned, I was unclear on how to persist resource control options
-for a container.  Today I accidentally discovered how can the property
-be persisted across boot without modifying service file or writing
-custom service file for container. It is done using <em>systemctl
-set-property</em></p>
-<p>To set <em>CPUAccounting</em> and <em>CPUShares</em> for a container we need to run
-following command.</p>
-<div class="highlight"><pre><span></span>systemctl<span class="w"> </span>set-property<span class="w"> </span>systemd-nspawn@container.service<span class="w">  </span><span class="nv">CPUACCounting</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">CPUShares</span><span class="o">=</span><span class="m">200</span>
-</pre></div>
-<p>This actually persists these settings at location,
-<em>/etc/systemd/systemd-nspawn&#64;container.service.d/</em> folder. So in our
-case there will be 2 files created under above location by name
-<em>50-CPUAccounting.conf</em> and <em>50-CPUShares.conf</em> with following
-contents.</p>
-<div class="highlight"><pre><span></span><span class="c1"># 50-CPUAccounting.conf</span>
-<span class="k">[Service]</span>
-<span class="na">CPUAccounting</span><span class="o">=</span><span class="s">yes</span>
-
-<span class="c1"># 50-CPUShares.conf</span>
-<span class="k">[Service]</span>
-<span class="na">CPUShares</span><span class="o">=</span><span class="s">200</span>
-</pre></div>
-<p>Today when I discovered this folder and saw the file contents, I
-became curious and started to wonder who created this folder. The look
-at systemctl man page made showed me this.</p>
-<blockquote>
-<dl class="docutils">
-<dt>set-property NAME ASSIGNMENT...</dt>
-<dd><p class="first">Set the specified unit properties at runtime where this is
-supported. This allows changing configuration parameter
-properties such as resource control settings at
-runtime. Not all properties may be changed at runtime, but
-many resource control settings (primarily those in
-systemd.resource-control(5)) may. The changes are applied
-instantly, and stored on disk for future boots,
-unless --runtime is passed, in which case the settings only
-apply until the next reboot. The syntax of the property
-assignment follows closely the syntax of assignments in
-unit files.</p>
-<p>Example: systemctl set-property foobar.service CPUShares=777</p>
-<p class="last">Note that this command allows changing multiple properties
-at the same time, which is preferable over setting them
-individually. Like unit file configuration settings,
-assigning the empty list to list parameters will reset the
-list.</p>
-</dd>
-</dl>
-</blockquote>
-<p>I did remember doing this for my container and hence it became clear
-these files are actually written by <em>systemctl set-property</em>.</p>
-<p>In case you don't want to persist the properties across boot you can
-simply pass <em>--runtime</em> switch.</p>
-<p>Basically this is not just for container, resource control can be thus
-applied to any running service on the system. This is actually cool.</p>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      containers, 
-      resource-control, 
-      systemd, 
-      systemd-nspawn, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Persisting resource control options for systemd-nspawn containers | Random Ramblings</title><meta name=description content="Steps to persist the resource control options for systemd-nspawn containers."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/persist_resource_control.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/persist_resource_control.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/persist_resource_control.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Persisting resource control options for systemd-nspawn containers"><meta property="og:description" content="Steps to persist the resource control options for systemd-nspawn containers."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2015-12-15T20:30:00+05:30"><meta property="article:modified_time" content="2015-12-15T20:30:00+05:30"><meta property="article:tag" content="Systemd"><meta property="article:tag" content="Systemd-Nspawn"><meta property="article:tag" content="Resource-Control"><meta property="article:tag" content="Containers"><meta name=twitter:card content="summary"><meta name=twitter:title content="Persisting resource control options for systemd-nspawn containers"><meta name=twitter:description content="Steps to persist the resource control options for systemd-nspawn containers."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Persisting resource control options for systemd-nspawn containers","item":"https://copyninja.in/blog/persist_resource_control.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Persisting resource control options for systemd-nspawn containers","name":"Persisting resource control options for systemd-nspawn containers","description":"Steps to persist the resource control options for systemd-nspawn containers.","keywords":["systemd","systemd-nspawn","resource-control","containers"],"articleBody":"In my previous post on systemd-nspawn I mentioned, I was unclear on how to persist resource control options for a container. Today I accidentally discovered how can the property be persisted across boot without modifying service file or writing custom service file for container. It is done using systemctl set-property\nTo set CPUAccounting and CPUShares for a container we need to run following command.\nsystemctl set-property systemd-nspawn@container.service CPUACCounting=1 CPUShares=200 This actually persists these settings at location, /etc/systemd/systemd-nspawn@container.service.d/ folder. So in our case there will be 2 files created under above location by name 50-CPUAccounting.conf and 50-CPUShares.conf with following contents.\n# 50-CPUAccounting.conf [Service] CPUAccounting=yes # 50-CPUShares.conf [Service] CPUShares=200 Today when I discovered this folder and saw the file contents, I became curious and started to wonder who created this folder. The look at systemctl man page made showed me this.\nset-property NAME ASSIGNMENT…\nSet the specified unit properties at runtime where this is supported. This allows changing configuration parameter properties such as resource control settings at runtime. Not all properties may be changed at runtime, but many resource control settings (primarily those in systemd.resource-control(5)) may. The changes are applied instantly, and stored on disk for future boots, unless –runtime is passed, in which case the settings only apply until the next reboot. The syntax of the property assignment follows closely the syntax of assignments in unit files.\nExample: systemctl set-property foobar.service CPUShares=777\nNote that this command allows changing multiple properties at the same time, which is preferable over setting them individually. Like unit file configuration settings, assigning the empty list to list parameters will reset the list.\nI did remember doing this for my container and hence it became clear these files are actually written by systemctl set-property.\nIn case you don’t want to persist the properties across boot you can simply pass –runtime switch.\nBasically this is not just for container, resource control can be thus applied to any running service on the system. This is actually cool.\n","wordCount":"328","inLanguage":"en","datePublished":"2015-12-15T20:30:00+05:30","dateModified":"2015-12-15T20:30:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/persist_resource_control.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Persisting resource control options for systemd-nspawn containers</h1><div class=post-meta><span title=2015-12-15T20:30:00+05:30>December 15, 2015</span>&nbsp;·&nbsp;<span>2 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><div class="post-content md-content"><p>In my previous <a href=https://copyninja.info/blog/taming_systemd_nsapwn.html>post on systemd-nspawn</a> I mentioned, I was unclear on how to persist resource control options for a container. Today I accidentally discovered how can the property be persisted across boot without modifying service file or writing custom service file for container. It is done using <em>systemctl set-property</em></p><p>To set <em>CPUAccounting</em> and <em>CPUShares</em> for a container we need to run following command.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>systemctl set-property systemd-nspawn@container.service  <span class=nv>CPUACCounting</span><span class=o>=</span><span class=m>1</span> <span class=nv>CPUShares</span><span class=o>=</span><span class=m>200</span>
+</span></span></code></pre></div><p>This actually persists these settings at location, <em>/etc/systemd/systemd-nspawn@container.service.d/</em> folder. So in our case there will be 2 files created under above location by name <em>50-CPUAccounting.conf</em> and <em>50-CPUShares.conf</em> with following contents.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-ini data-lang=ini><span class=line><span class=cl><span class=c1># 50-CPUAccounting.conf</span>
+</span></span><span class=line><span class=cl><span class=k>[Service]</span>
+</span></span><span class=line><span class=cl><span class=na>CPUAccounting</span><span class=o>=</span><span class=s>yes</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># 50-CPUShares.conf</span>
+</span></span><span class=line><span class=cl><span class=k>[Service]</span>
+</span></span><span class=line><span class=cl><span class=na>CPUShares</span><span class=o>=</span><span class=s>200</span>
+</span></span></code></pre></div><p>Today when I discovered this folder and saw the file contents, I became curious and started to wonder who created this folder. The look at systemctl man page made showed me this.</p><blockquote><p>set-property NAME ASSIGNMENT&mldr;<br>Set the specified unit properties at runtime where this is supported. This allows changing configuration parameter properties such as resource control settings at runtime. Not all properties may be changed at runtime, but many resource control settings (primarily those in systemd.resource-control(5)) may. The changes are applied instantly, and stored on disk for future boots, unless &ndash;runtime is passed, in which case the settings only apply until the next reboot. The syntax of the property assignment follows closely the syntax of assignments in unit files.</p><p>Example: systemctl set-property foobar.service CPUShares=777</p><p>Note that this command allows changing multiple properties at the same time, which is preferable over setting them individually. Like unit file configuration settings, assigning the empty list to list parameters will reset the list.</p></blockquote><p>I did remember doing this for my container and hence it became clear these files are actually written by <em>systemctl set-property</em>.</p><p>In case you don&rsquo;t want to persist the properties across boot you can simply pass <em>&ndash;runtime</em> switch.</p><p>Basically this is not just for container, resource control can be thus applied to any running service on the system. This is actually cool.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/systemd.html>Systemd</a></li><li><a href=https://copyninja.in/tags/systemd-nspawn.html>Systemd-Nspawn</a></li><li><a href=https://copyninja.in/tags/resource-control.html>Resource-Control</a></li><li><a href=https://copyninja.in/tags/containers.html>Containers</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/systemd-networkd-networking.html><span class=title>« Prev</span>
+<span>Managing Virtual Network Devices with systemd-networkd</span>
+</a><a class=next href=https://copyninja.in/blog/ordering_mount_in_jessie.html><span class=title>Next »</span>
+<span>Ordering mount points in Jessie (systemd &lt; 220)</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

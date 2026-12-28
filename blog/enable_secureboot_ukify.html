@@ -1,183 +1,40 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Note to Self: Enabling Secure Boot with UKI on Debian </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="debian" />
-    <meta name="tags" content="secureboot" />
-    <meta name="tags" content="systemd" />
-    <meta name="tags" content="uki" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/enable_secureboot_ukify.html">Note to Self: Enabling Secure Boot with UKI on Debian</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Sep 24, 2024
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <div class="admonition note">
-<p class="first admonition-title">Note</p>
-<p class="last"><em>This post is a continuation of my previous article on enabling the Unified
-Kernel Image (UKI) on Debian.</em></p>
-</div>
-<ul class="simple">
-<li><a class="reference external" href="https://copyninja.in/blog/enable_ukify_debian.html">Enabling Unified Kernel Image on Debian</a></li>
-</ul>
-<p>In this guide, we'll implement Secure Boot by taking full control of the device,
-removing preinstalled keys, and installing our own. For a comprehensive overview
-of the benefits and process, refer to this excellent post from <a class="reference external" href="https://www.rodsbooks.com/efi-bootloaders/controlling-sb.html">rodsbooks</a>.</p>
-<div class="section" id="key-components">
-<h2>Key Components</h2>
-<p>To implement Secure Boot, we need three essential keys:</p>
-<ol class="arabic simple">
-<li>Platform Key (PK): The top-level key in Secure Boot, typically provided by
-the motherboard manufacturer. We'll replace the vendor-supplied PK with our
-own for complete control.</li>
-<li>Key Exchange Key (KEK): Used to sign updates for the Signatures Database and
-Forbidden Signatures Database.</li>
-<li>Database Key (DB): Used to sign or verify binaries (bootloaders, boot
-managers, shells, drivers, etc.).</li>
-</ol>
-<p>There's also a Forbidden Signature Key (dbx), which is the opposite of the DB
-key. We won't be generating this key in this guide.</p>
-</div>
-<div class="section" id="preparing-for-key-enrollment">
-<h2>Preparing for Key Enrollment</h2>
-<p>Before enrolling our keys, we need to put the device in <em>Secure Boot Setup
-Mode</em>. Verify the status using the <tt class="docutils literal">bootctl status</tt> command. You should see
-output similar to the following image:</p>
-<img alt="UEFI Setup mode" class="align-center" src="https://copyninja.in/images/uefi_setupmode.png" />
-</div>
-<div class="section" id="generating-keys">
-<h2>Generating Keys</h2>
-<p>Follow <a class="reference external" href="https://wiki.archlinux.org/title/Unified_Extensible_Firmware_Interface/Secure_Boot#Creating_keys">these instructions from the Arch Wiki</a>
-to generate the keys manually. You'll need the <tt class="docutils literal">efitools</tt> and <tt class="docutils literal">openssl</tt>
-packages. I recommend using <tt class="docutils literal">rsa:2048</tt> as the key size for better
-compatibility with older firmware.</p>
-<p>After generating the keys, copy all <tt class="docutils literal">.auth</tt> files to the
-<tt class="docutils literal"><span class="pre">/efi/loader/keys/&lt;hostname&gt;/</span></tt> folder. For example:</p>
-<div class="highlight"><pre><span></span>❯<span class="w"> </span>sudo<span class="w"> </span>ls<span class="w"> </span>/efi/loader/keys/chamunda
-db.auth<span class="w">  </span>KEK.auth<span class="w">  </span>PK.auth
-</pre></div>
-</div>
-<div class="section" id="signing-the-bootloader">
-<h2>Signing the Bootloader</h2>
-<p>Sign the <tt class="docutils literal"><span class="pre">systemd-boot</span></tt> bootloader with your new keys:</p>
-<div class="highlight"><pre><span></span>sbsign<span class="w"> </span>--key<span class="w"> </span>&lt;path-to<span class="w"> </span>db.key&gt;<span class="w"> </span>--cert<span class="w"> </span>&lt;path-to<span class="w"> </span>db.crt&gt;<span class="w"> </span><span class="se">\</span>
-<span class="w">   </span>/usr/lib/systemd/boot/efi/systemd-bootx64.efi
-</pre></div>
-<p>Install the signed bootloader using <tt class="docutils literal">bootctl install</tt>. The output should
-resemble this:</p>
-<img alt="bootctl install" class="align-center" src="https://copyninja.in/images/bootctl_install.png" />
-<div class="admonition note">
-<p class="first admonition-title">Note</p>
-<p class="last"><em>If you encounter warnings about mount options, update your fstab with the
-`umask=0077` option for the EFI partition.</em></p>
-</div>
-<p>Verify the signature using <tt class="docutils literal">sbsign <span class="pre">--verify</span></tt>:</p>
-<img alt="sbsign verify" class="align-center" src="https://copyninja.in/images/sbsign_verify_systemdboot.png" />
-</div>
-<div class="section" id="configuring-uki-for-secure-boot">
-<h2>Configuring UKI for Secure Boot</h2>
-<p>Update the <tt class="docutils literal">/etc/kernel/uki.conf</tt> file with your key paths:</p>
-<div class="highlight"><pre><span></span><span class="na">SecureBootPrivateKey</span><span class="o">=</span><span class="s">/path/to/db.key</span>
-<span class="na">SecureBootCertificate</span><span class="o">=</span><span class="s">/path/to/db.crt</span>
-</pre></div>
-</div>
-<div class="section" id="signing-the-uki-image">
-<h2>Signing the UKI Image</h2>
-<p>On Debian, use <tt class="docutils literal"><span class="pre">dpkg-reconfigure</span></tt> to sign the UKI image for each kernel:</p>
-<div class="highlight"><pre><span></span>sudo<span class="w"> </span>dpkg-reconfigure<span class="w"> </span>linux-image-<span class="k">$(</span>uname<span class="w"> </span>-r<span class="k">)</span>
-<span class="c1"># Repeat for other kernel versions if necessary</span>
-</pre></div>
-<p>You should see output similar to this:</p>
-<div class="highlight"><pre><span></span>sudo<span class="w"> </span>dpkg-reconfigure<span class="w"> </span>linux-image-<span class="k">$(</span>uname<span class="w"> </span>-r<span class="k">)</span>
-/etc/kernel/postinst.d/dracut:
-dracut:<span class="w"> </span>Generating<span class="w"> </span>/boot/initrd.img-6.10.9-amd64
-Updating<span class="w"> </span>kernel<span class="w"> </span>version<span class="w"> </span><span class="m">6</span>.10.9-amd64<span class="w"> </span><span class="k">in</span><span class="w"> </span>systemd-boot...
-Signing<span class="w"> </span>unsigned<span class="w"> </span>original<span class="w"> </span>image
-Using<span class="w"> </span>config<span class="w"> </span>file:<span class="w"> </span>/etc/kernel/uki.conf
-+<span class="w"> </span>sbverify<span class="w"> </span>--list<span class="w"> </span>/boot/vmlinuz-6.10.9-amd64
-+<span class="w"> </span>sbsign<span class="w"> </span>--key<span class="w"> </span>/home/vasudeva.sk/Documents/personal/secureboot/db.key<span class="w"> </span>--cert<span class="w"> </span>/home/vasudeva.sk/Documents/personal/secureboot/db.crt<span class="w"> </span>/tmp/ukicc7vcxhy<span class="w"> </span>--output<span class="w"> </span>/tmp/kernel-install.staging.QLeGLn/uki.efi
-Wrote<span class="w"> </span>signed<span class="w"> </span>/tmp/kernel-install.staging.QLeGLn/uki.efi
-/etc/kernel/postinst.d/zz-systemd-boot:
-Installing<span class="w"> </span>kernel<span class="w"> </span>version<span class="w"> </span><span class="m">6</span>.10.9-amd64<span class="w"> </span><span class="k">in</span><span class="w"> </span>systemd-boot...
-Signing<span class="w"> </span>unsigned<span class="w"> </span>original<span class="w"> </span>image
-Using<span class="w"> </span>config<span class="w"> </span>file:<span class="w"> </span>/etc/kernel/uki.conf
-+<span class="w"> </span>sbverify<span class="w"> </span>--list<span class="w"> </span>/boot/vmlinuz-6.10.9-amd64
-+<span class="w"> </span>sbsign<span class="w"> </span>--key<span class="w"> </span>/home/vasudeva.sk/Documents/personal/secureboot/db.key<span class="w"> </span>--cert<span class="w"> </span>/home/vasudeva.sk/Documents/personal/secureboot/db.crt<span class="w"> </span>/tmp/ukit7r1hzep<span class="w"> </span>--output<span class="w"> </span>/tmp/kernel-install.staging.dWVt5s/uki.efi
-Wrote<span class="w"> </span>signed<span class="w"> </span>/tmp/kernel-install.staging.dWVt5s/uki.efi
-</pre></div>
-</div>
-<div class="section" id="enrolling-keys-in-firmware">
-<h2>Enrolling Keys in Firmware</h2>
-<p>Use <tt class="docutils literal"><span class="pre">systemd-boot</span></tt> to enroll your keys:</p>
-<div class="highlight"><pre><span></span>systemctl<span class="w"> </span>reboot<span class="w"> </span>--boot-loader-menu<span class="o">=</span><span class="m">0</span>
-</pre></div>
-<p>Select the enroll option with your hostname in the <tt class="docutils literal"><span class="pre">systemd-boot</span></tt> menu.</p>
-<p>After key enrollment, the system will reboot into the newly signed kernel.
-Verify with <tt class="docutils literal">bootctl</tt>:</p>
-<img alt="uefi enabled" class="align-center" src="https://copyninja.in/images/bootctl_uefi_enabled.png" />
-</div>
-<div class="section" id="dealing-with-lockdown-mode">
-<h2>Dealing with Lockdown Mode</h2>
-<p>Secure Boot enables lockdown mode on distro-shipped kernels, which restricts
-certain features like kprobes/BPF and DKMS drivers. To avoid this, consider
-compiling the upstream kernel directly, which doesn't enable lockdown mode by
-default.</p>
-<p>As Linus Torvalds has stated, &quot;there is no reason to tie Secure Boot to lockdown
-LSM.&quot; You can read more about <a class="reference external" href="https://www.phoronix.com/news/UEFI-Kernel-Lockdown-Concerns">Torvalds' opinion on UEFI tied with lockdown</a>.</p>
-</div>
-<div class="section" id="next-steps">
-<h2>Next Steps</h2>
-<p>One thing that remains is automating the signing of systemd-boot on upgrade,
-which is currently a manual process. I'm exploring dpkg triggers for achieving
-this, and if I succeed, I will write a new post with details.</p>
-</div>
-<div class="section" id="acknowledgments">
-<h2>Acknowledgments</h2>
-<p>Special thanks to my anonymous colleague who provided invaluable assistance
-throughout this process.</p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      debian, 
-      secureboot, 
-      systemd, 
-      uki, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Note to Self: Enabling Secure Boot with UKI on Debian | Random Ramblings</title><meta name=description content="This post explains how to enable self-signed Secure Boot with Unified Kernel Image (UKI) on Debian."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/enable_secureboot_ukify.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/enable_secureboot_ukify.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/enable_secureboot_ukify.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Note to Self: Enabling Secure Boot with UKI on Debian"><meta property="og:description" content="This post explains how to enable self-signed Secure Boot with Unified Kernel Image (UKI) on Debian."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2024-09-24T11:30:00+05:30"><meta property="article:modified_time" content="2024-09-24T11:30:00+05:30"><meta property="article:tag" content="Debian"><meta property="article:tag" content="Secureboot"><meta property="article:tag" content="Systemd"><meta property="article:tag" content="Uki"><meta name=twitter:card content="summary"><meta name=twitter:title content="Note to Self: Enabling Secure Boot with UKI on Debian"><meta name=twitter:description content="This post explains how to enable self-signed Secure Boot with Unified Kernel Image (UKI) on Debian."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Note to Self: Enabling Secure Boot with UKI on Debian","item":"https://copyninja.in/blog/enable_secureboot_ukify.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Note to Self: Enabling Secure Boot with UKI on Debian","name":"Note to Self: Enabling Secure Boot with UKI on Debian","description":"This post explains how to enable self-signed Secure Boot with Unified Kernel Image (UKI) on Debian.","keywords":["debian","secureboot","systemd","uki"],"articleBody":" [!NOTE] This post is a continuation of my previous article on enabling the Unified Kernel Image (UKI) on Debian.\nEnabling Unified Kernel Image on Debian In this guide, we’ll implement Secure Boot by taking full control of the device, removing preinstalled keys, and installing our own. For a comprehensive overview of the benefits and process, refer to this excellent post from rodsbooks.\nKey Components To implement Secure Boot, we need three essential keys:\nPlatform Key (PK): The top-level key in Secure Boot, typically provided by the motherboard manufacturer. We’ll replace the vendor-supplied PK with our own for complete control. Key Exchange Key (KEK): Used to sign updates for the Signatures Database and Forbidden Signatures Database. Database Key (DB): Used to sign or verify binaries (bootloaders, boot managers, shells, drivers, etc.). There’s also a Forbidden Signature Key (dbx), which is the opposite of the DB key. We won’t be generating this key in this guide.\nPreparing for Key Enrollment Before enrolling our keys, we need to put the device in Secure Boot Setup Mode. Verify the status using the bootctl status command. You should see output similar to the following image:\nGenerating Keys Follow these instructions from the Arch Wiki to generate the keys manually. You’ll need the efitools and openssl packages. I recommend using rsa:2048 as the key size for better compatibility with older firmware.\nAfter generating the keys, copy all .auth files to the /efi/loader/keys/\u003chostname\u003e/ folder. For example:\n❯ sudo ls /efi/loader/keys/chamunda db.auth KEK.auth PK.auth Signing the Bootloader Sign the systemd-boot bootloader with your new keys:\nsbsign --key \u003cpath-to db.key\u003e --cert \u003cpath-to db.crt\u003e \\ /usr/lib/systemd/boot/efi/systemd-bootx64.efi Install the signed bootloader using bootctl install. The output should resemble this:\n[!NOTE] If you encounter warnings about mount options, update your fstab with the `umask=0077` option for the EFI partition.\nVerify the signature using sbsign --verify:\nConfiguring UKI for Secure Boot Update the /etc/kernel/uki.conf file with your key paths:\nSecureBootPrivateKey=/path/to/db.key SecureBootCertificate=/path/to/db.crt Signing the UKI Image On Debian, use dpkg-reconfigure to sign the UKI image for each kernel:\nsudo dpkg-reconfigure linux-image-$(uname -r) # Repeat for other kernel versions if necessary You should see output similar to this:\nsudo dpkg-reconfigure linux-image-$(uname -r) /etc/kernel/postinst.d/dracut: dracut: Generating /boot/initrd.img-6.10.9-amd64 Updating kernel version 6.10.9-amd64 in systemd-boot... Signing unsigned original image Using config file: /etc/kernel/uki.conf + sbverify --list /boot/vmlinuz-6.10.9-amd64 + sbsign --key /home/vasudeva.sk/Documents/personal/secureboot/db.key --cert /home/vasudeva.sk/Documents/personal/secureboot/db.crt /tmp/ukicc7vcxhy --output /tmp/kernel-install.staging.QLeGLn/uki.efi Wrote signed /tmp/kernel-install.staging.QLeGLn/uki.efi /etc/kernel/postinst.d/zz-systemd-boot: Installing kernel version 6.10.9-amd64 in systemd-boot... Signing unsigned original image Using config file: /etc/kernel/uki.conf + sbverify --list /boot/vmlinuz-6.10.9-amd64 + sbsign --key /home/vasudeva.sk/Documents/personal/secureboot/db.key --cert /home/vasudeva.sk/Documents/personal/secureboot/db.crt /tmp/ukit7r1hzep --output /tmp/kernel-install.staging.dWVt5s/uki.efi Wrote signed /tmp/kernel-install.staging.dWVt5s/uki.efi Enrolling Keys in Firmware Use systemd-boot to enroll your keys:\nsystemctl reboot --boot-loader-menu=0 Select the enroll option with your hostname in the systemd-boot menu.\nAfter key enrollment, the system will reboot into the newly signed kernel. Verify with bootctl:\nDealing with Lockdown Mode Secure Boot enables lockdown mode on distro-shipped kernels, which restricts certain features like kprobes/BPF and DKMS drivers. To avoid this, consider compiling the upstream kernel directly, which doesn’t enable lockdown mode by default.\nAs Linus Torvalds has stated, “there is no reason to tie Secure Boot to lockdown LSM.” You can read more about Torvalds’ opinion on UEFI tied with lockdown.\nNext Steps One thing that remains is automating the signing of systemd-boot on upgrade, which is currently a manual process. I’m exploring dpkg triggers for achieving this, and if I succeed, I will write a new post with details.\nAcknowledgments Special thanks to my anonymous colleague who provided invaluable assistance throughout this process.\n","wordCount":"579","inLanguage":"en","datePublished":"2024-09-24T11:30:00+05:30","dateModified":"2024-09-24T11:30:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/enable_secureboot_ukify.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Note to Self: Enabling Secure Boot with UKI on Debian</h1><div class=post-meta><span title=2024-09-24T11:30:00+05:30>September 24, 2024</span>&nbsp;·&nbsp;<span>3 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#key-components aria-label="Key Components">Key Components</a></li><li><a href=#preparing-for-key-enrollment aria-label="Preparing for Key Enrollment">Preparing for Key Enrollment</a></li><li><a href=#generating-keys aria-label="Generating Keys">Generating Keys</a></li><li><a href=#signing-the-bootloader aria-label="Signing the Bootloader">Signing the Bootloader</a></li><li><a href=#configuring-uki-for-secure-boot aria-label="Configuring UKI for Secure Boot">Configuring UKI for Secure Boot</a></li><li><a href=#signing-the-uki-image aria-label="Signing the UKI Image">Signing the UKI Image</a></li><li><a href=#enrolling-keys-in-firmware aria-label="Enrolling Keys in Firmware">Enrolling Keys in Firmware</a></li><li><a href=#dealing-with-lockdown-mode aria-label="Dealing with Lockdown Mode">Dealing with Lockdown Mode</a></li><li><a href=#next-steps aria-label="Next Steps">Next Steps</a></li><li><a href=#acknowledgments aria-label=Acknowledgments>Acknowledgments</a></li></ul></div></details><div class="post-content md-content"><blockquote><p>[!NOTE]
+<em>This post is a continuation of my previous article on enabling the Unified Kernel Image (UKI) on Debian.</em></p></blockquote><ul><li><a href=https://copyninja.in/blog/enable_ukify_debian.html>Enabling Unified Kernel Image on Debian</a></li></ul><p>In this guide, we&rsquo;ll implement Secure Boot by taking full control of the device, removing preinstalled keys, and installing our own. For a comprehensive overview of the benefits and process, refer to this excellent post from <a href=https://www.rodsbooks.com/efi-bootloaders/controlling-sb.html>rodsbooks</a>.</p><h1 id=key-components>Key Components<a hidden class=anchor aria-hidden=true href=#key-components>#</a></h1><p>To implement Secure Boot, we need three essential keys:</p><ol><li>Platform Key (PK): The top-level key in Secure Boot, typically provided by the motherboard manufacturer. We&rsquo;ll replace the vendor-supplied PK with our own for complete control.</li><li>Key Exchange Key (KEK): Used to sign updates for the Signatures Database and Forbidden Signatures Database.</li><li>Database Key (DB): Used to sign or verify binaries (bootloaders, boot managers, shells, drivers, etc.).</li></ol><p>There&rsquo;s also a Forbidden Signature Key (dbx), which is the opposite of the DB key. We won&rsquo;t be generating this key in this guide.</p><h1 id=preparing-for-key-enrollment>Preparing for Key Enrollment<a hidden class=anchor aria-hidden=true href=#preparing-for-key-enrollment>#</a></h1><p>Before enrolling our keys, we need to put the device in <em>Secure Boot Setup Mode</em>. Verify the status using the <code>bootctl status</code> command. You should see output similar to the following image:</p><img src=/images/uefi_setupmode.png class=align-center alt="UEFI Setup mode"><h1 id=generating-keys>Generating Keys<a hidden class=anchor aria-hidden=true href=#generating-keys>#</a></h1><p>Follow <a href=https://wiki.archlinux.org/title/Unified_Extensible_Firmware_Interface/Secure_Boot#Creating_keys>these instructions from the Arch Wiki</a> to generate the keys manually. You&rsquo;ll need the <code>efitools</code> and <code>openssl</code> packages. I recommend using <code>rsa:2048</code> as the key size for better compatibility with older firmware.</p><p>After generating the keys, copy all <code>.auth</code> files to the <code>/efi/loader/keys/&lt;hostname>/</code> folder. For example:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>❯ sudo ls /efi/loader/keys/chamunda
+</span></span><span class=line><span class=cl>db.auth  KEK.auth  PK.auth
+</span></span></code></pre></div><h1 id=signing-the-bootloader>Signing the Bootloader<a hidden class=anchor aria-hidden=true href=#signing-the-bootloader>#</a></h1><p>Sign the <code>systemd-boot</code> bootloader with your new keys:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>sbsign --key &lt;path-to db.key&gt; --cert &lt;path-to db.crt&gt; <span class=se>\
+</span></span></span><span class=line><span class=cl>   /usr/lib/systemd/boot/efi/systemd-bootx64.efi
+</span></span></code></pre></div><p>Install the signed bootloader using <code>bootctl install</code>. The output should resemble this:</p><img src=/images/bootctl_install.png class=align-center alt="bootctl install"><blockquote><p>[!NOTE]
+<em>If you encounter warnings about mount options, update your fstab with the `umask=0077` option for the EFI partition.</em></p></blockquote><p>Verify the signature using <code>sbsign --verify</code>:</p><img src=/images/sbsign_verify_systemdboot.png class=align-center alt="sbsign verify"><h1 id=configuring-uki-for-secure-boot>Configuring UKI for Secure Boot<a hidden class=anchor aria-hidden=true href=#configuring-uki-for-secure-boot>#</a></h1><p>Update the <code>/etc/kernel/uki.conf</code> file with your key paths:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-ini data-lang=ini><span class=line><span class=cl><span class=na>SecureBootPrivateKey</span><span class=o>=</span><span class=s>/path/to/db.key</span>
+</span></span><span class=line><span class=cl><span class=na>SecureBootCertificate</span><span class=o>=</span><span class=s>/path/to/db.crt</span>
+</span></span></code></pre></div><h1 id=signing-the-uki-image>Signing the UKI Image<a hidden class=anchor aria-hidden=true href=#signing-the-uki-image>#</a></h1><p>On Debian, use <code>dpkg-reconfigure</code> to sign the UKI image for each kernel:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>sudo dpkg-reconfigure linux-image-<span class=k>$(</span>uname -r<span class=k>)</span>
+</span></span><span class=line><span class=cl><span class=c1># Repeat for other kernel versions if necessary</span>
+</span></span></code></pre></div><p>You should see output similar to this:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>sudo dpkg-reconfigure linux-image-<span class=k>$(</span>uname -r<span class=k>)</span>
+</span></span><span class=line><span class=cl>/etc/kernel/postinst.d/dracut:
+</span></span><span class=line><span class=cl>dracut: Generating /boot/initrd.img-6.10.9-amd64
+</span></span><span class=line><span class=cl>Updating kernel version 6.10.9-amd64 in systemd-boot...
+</span></span><span class=line><span class=cl>Signing unsigned original image
+</span></span><span class=line><span class=cl>Using config file: /etc/kernel/uki.conf
+</span></span><span class=line><span class=cl>+ sbverify --list /boot/vmlinuz-6.10.9-amd64
+</span></span><span class=line><span class=cl>+ sbsign --key /home/vasudeva.sk/Documents/personal/secureboot/db.key --cert /home/vasudeva.sk/Documents/personal/secureboot/db.crt /tmp/ukicc7vcxhy --output /tmp/kernel-install.staging.QLeGLn/uki.efi
+</span></span><span class=line><span class=cl>Wrote signed /tmp/kernel-install.staging.QLeGLn/uki.efi
+</span></span><span class=line><span class=cl>/etc/kernel/postinst.d/zz-systemd-boot:
+</span></span><span class=line><span class=cl>Installing kernel version 6.10.9-amd64 in systemd-boot...
+</span></span><span class=line><span class=cl>Signing unsigned original image
+</span></span><span class=line><span class=cl>Using config file: /etc/kernel/uki.conf
+</span></span><span class=line><span class=cl>+ sbverify --list /boot/vmlinuz-6.10.9-amd64
+</span></span><span class=line><span class=cl>+ sbsign --key /home/vasudeva.sk/Documents/personal/secureboot/db.key --cert /home/vasudeva.sk/Documents/personal/secureboot/db.crt /tmp/ukit7r1hzep --output /tmp/kernel-install.staging.dWVt5s/uki.efi
+</span></span><span class=line><span class=cl>Wrote signed /tmp/kernel-install.staging.dWVt5s/uki.efi
+</span></span></code></pre></div><h1 id=enrolling-keys-in-firmware>Enrolling Keys in Firmware<a hidden class=anchor aria-hidden=true href=#enrolling-keys-in-firmware>#</a></h1><p>Use <code>systemd-boot</code> to enroll your keys:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>systemctl reboot --boot-loader-menu<span class=o>=</span><span class=m>0</span>
+</span></span></code></pre></div><p>Select the enroll option with your hostname in the <code>systemd-boot</code> menu.</p><p>After key enrollment, the system will reboot into the newly signed kernel. Verify with <code>bootctl</code>:</p><img src=/images/bootctl_uefi_enabled.png class=align-center alt="uefi enabled"><h1 id=dealing-with-lockdown-mode>Dealing with Lockdown Mode<a hidden class=anchor aria-hidden=true href=#dealing-with-lockdown-mode>#</a></h1><p>Secure Boot enables lockdown mode on distro-shipped kernels, which restricts certain features like kprobes/BPF and DKMS drivers. To avoid this, consider compiling the upstream kernel directly, which doesn&rsquo;t enable lockdown mode by default.</p><p>As Linus Torvalds has stated, &ldquo;there is no reason to tie Secure Boot to lockdown LSM.&rdquo; You can read more about <a href=https://www.phoronix.com/news/UEFI-Kernel-Lockdown-Concerns>Torvalds&rsquo; opinion on UEFI tied with lockdown</a>.</p><h1 id=next-steps>Next Steps<a hidden class=anchor aria-hidden=true href=#next-steps>#</a></h1><p>One thing that remains is automating the signing of systemd-boot on upgrade, which is currently a manual process. I&rsquo;m exploring dpkg triggers for achieving this, and if I succeed, I will write a new post with details.</p><h1 id=acknowledgments>Acknowledgments<a hidden class=anchor aria-hidden=true href=#acknowledgments>#</a></h1><p>Special thanks to my anonymous colleague who provided invaluable assistance throughout this process.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li><li><a href=https://copyninja.in/tags/secureboot.html>Secureboot</a></li><li><a href=https://copyninja.in/tags/systemd.html>Systemd</a></li><li><a href=https://copyninja.in/tags/uki.html>Uki</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/disable_lockdown_on_distro_kernel.html><span class=title>« Prev</span>
+<span>Disabling Lockdown Mode with Secure Boot on Distro Kernel</span>
+</a><a class=next href=https://copyninja.in/blog/enable_ukify_debian.html><span class=title>Next »</span>
+<span>Note to Self: Enabling Unified Kernel Image on Debian</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

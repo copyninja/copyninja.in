@@ -1,159 +1,62 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Note to Self: How to use url_for in Flask application </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="python" />
-    <meta name="tags" content="programming" />
-    <meta name="tags" content="flask" />
-    <meta name="tags" content="webapp" />
-    <meta name="tags" content="notetoself" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/using-url-for-in-flask.html">Note to Self: How to use url_for in Flask application</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on May 02, 2014
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p><cite>url_for</cite> is normally used to avoid hard coding of URL in Flask based
-webapps. I've been using it in SILPA <a class="reference external" href="https://github.com/Project-SILPA/Silpa-Flask">port</a> written using Flask
-by. But this was written long back and written as POC to show for
-Santhosh author of SILPA app which even managed to go into production
-:-). Recently I started organizing the code and started using
-<cite>flask.Blueprint</cite> which was previously written using
-<cite>flask.views.MethodView</cite> class and here I started facing problem with
-old templates. I'm just gonna explain what is the difference when
-using url_for with <cite>MethodView</cite> and <cite>Blueprint</cite>.</p>
-<p>Lets have some sample code for <cite>MethodView</cite> first, this code is from
-<cite>Flask</cite> documentation.</p>
-<div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">flask.views</span><span class="w"> </span><span class="kn">import</span> <span class="n">MethodView</span>
-
-<span class="k">class</span><span class="w"> </span><span class="nc">UserAPI</span><span class="p">(</span><span class="n">MethodView</span><span class="p">):</span>
-
-       <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-           <span class="n">users</span> <span class="o">=</span> <span class="n">User</span><span class="o">.</span><span class="n">query</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
-           <span class="o">...</span>
-
-       <span class="k">def</span><span class="w"> </span><span class="nf">post</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-           <span class="n">user</span> <span class="o">=</span> <span class="n">User</span><span class="o">.</span><span class="n">from_form_data</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">form</span><span class="p">)</span>
-           <span class="o">...</span>
-
-<span class="n">app</span><span class="o">.</span><span class="n">add_url_rule</span><span class="p">(</span><span class="s1">&#39;/users/&#39;</span><span class="p">,</span> <span class="n">view_func</span><span class="o">=</span><span class="n">UserAPI</span><span class="o">.</span><span class="n">as_view</span><span class="p">(</span><span class="s1">&#39;users&#39;</span><span class="p">))</span>
-</pre></div>
-<p>Here we have a view which is derived from <cite>MethodView</cite> which has logic
-on how to handle the requests. We use <cite>add_url_rule</cite> to register rule
-to handle <cite>/users/</cite> url end point and we pass the class as view
-function which is done by <cite>as_view</cite> class method and we can refer this
-method in our Jinja2 templates using name <cite>users</cite>. So a statement like</p>
-<div class="highlight"><pre><span></span><span class="n">url_for</span><span class="p">(</span><span class="s1">&#39;users&#39;</span><span class="p">)</span>
-</pre></div>
-<p>in our templates will be converted to <cite>/users/</cite> URL when page is
-rendered to client by Flask.</p>
-<p>Now when I replaced the <cite>MethodView</cite> in favor of <cite>Blueprint</cite> I started
-getting up <cite>werkzeug.routing.BuildError</cite> thrown on my face and I had
-no clue why!. Yeah I know I'm bad at reading documentation but even
-after reading documentation I was still thinking that</p>
-<div class="highlight"><pre><span></span><span class="n">url_for</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)</span>
-</pre></div>
-<p>should return me a proper URL and I was wondering why its
-failing. Finally after re-reading documentation for <cite>url_for</cite> it was
-becoming clear to me, <cite>url_for</cite> definition looks like below</p>
-<div class="highlight"><pre><span></span><span class="n">flask</span><span class="o">.</span><span class="n">url_for</span><span class="p">(</span><span class="n">endpoint</span><span class="p">,</span> <span class="o">**</span><span class="n">values</span><span class="p">)</span>
-</pre></div>
-<p>Here <cite>endpoint</cite> is actually a function which is supposed to be serving
-the URL and <cite>**values</cite> is the arguments for this function. The URL in
-question should be defined in python code using decorator. In my case
-following is the new function serving the web pages for SILPA.</p>
-<div class="highlight"><pre><span></span><span class="n">bp</span> <span class="o">=</span> <span class="n">Blueprint</span><span class="p">(</span><span class="s1">&#39;frontend&#39;</span><span class="p">,</span> <span class="vm">__name__</span><span class="p">)</span>
-
-
-<span class="nd">@bp</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="n">_BASE_URL</span><span class="p">,</span> <span class="n">defaults</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;page&#39;</span><span class="p">:</span> <span class="s1">&#39;index.html&#39;</span><span class="p">})</span>
-<span class="nd">@bp</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="n">_BASE_URL</span> <span class="o">+</span> <span class="s1">&#39;&lt;page&gt;&#39;</span><span class="p">)</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">serve_pages</span><span class="p">(</span><span class="n">page</span><span class="p">):</span>
-       <span class="k">if</span> <span class="n">page</span> <span class="o">==</span> <span class="s2">&quot;index.html&quot;</span><span class="p">:</span>
-          <span class="k">return</span> <span class="n">render_template</span><span class="p">(</span><span class="s1">&#39;index.html&#39;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">&#39;SILPA&#39;</span><span class="p">,</span>
-                               <span class="n">main_page</span><span class="o">=</span><span class="n">_BASE_URL</span><span class="p">,</span>
-                               <span class="n">modules</span><span class="o">=</span><span class="n">_modulename_to_display</span><span class="p">)</span>
-       <span class="k">elif</span> <span class="n">page</span> <span class="o">==</span> <span class="s2">&quot;License&quot;</span><span class="p">:</span>
-          <span class="k">return</span> <span class="n">render_template</span><span class="p">(</span><span class="s1">&#39;license.html&#39;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">&#39;SILPA License&#39;</span><span class="p">,</span>
-                                <span class="n">main_page</span><span class="o">=</span><span class="n">_BASE_URL</span><span class="p">,</span>
-                                <span class="n">modules</span><span class="o">=</span><span class="n">_modulename_to_display</span><span class="p">)</span>
-       <span class="k">elif</span> <span class="n">page</span> <span class="o">==</span> <span class="s2">&quot;Credits&quot;</span><span class="p">:</span>
-           <span class="k">return</span> <span class="n">render_template</span><span class="p">(</span><span class="s1">&#39;credits.html&#39;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">&#39;Credits&#39;</span><span class="p">,</span>
-                                <span class="n">main_page</span><span class="o">=</span><span class="n">_BASE_URL</span><span class="p">,</span>
-                                <span class="n">modules</span><span class="o">=</span><span class="n">_modulename_to_display</span><span class="p">)</span>
-       <span class="k">elif</span> <span class="n">page</span> <span class="o">==</span> <span class="s2">&quot;Contact&quot;</span><span class="p">:</span>
-           <span class="k">return</span> <span class="n">render_template</span><span class="p">(</span><span class="s1">&#39;contact.html&#39;</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">&#39;Contact SILPA Team&#39;</span><span class="p">,</span>
-                                <span class="n">main_page</span><span class="o">=</span><span class="n">_BASE_URL</span><span class="p">,</span>
-                                <span class="n">modules</span><span class="o">=</span><span class="n">_modulename_to_display</span><span class="p">)</span>
-       <span class="k">else</span><span class="p">:</span>
-           <span class="c1"># modules requested!.</span>
-           <span class="k">if</span> <span class="n">page</span> <span class="ow">in</span> <span class="n">_display_module_map</span><span class="p">:</span>
-               <span class="k">return</span> <span class="n">render_template</span><span class="p">(</span><span class="n">_display_module_map</span><span class="p">[</span><span class="n">page</span><span class="p">]</span> <span class="o">+</span> <span class="s1">&#39;.html&#39;</span><span class="p">,</span>
-                                    <span class="n">title</span><span class="o">=</span><span class="n">page</span><span class="p">,</span> <span class="n">main_page</span><span class="o">=</span><span class="n">_BASE_URL</span><span class="p">,</span>
-                                    <span class="n">modules</span><span class="o">=</span><span class="n">_modulename_to_display</span><span class="p">)</span>
-           <span class="k">else</span><span class="p">:</span>
-               <span class="c1"># Did we encounter something which is not registered by us?</span>
-               <span class="k">return</span> <span class="n">abort</span><span class="p">(</span><span class="mi">404</span><span class="p">)</span>
-</pre></div>
-<p>You can ignore function code but just note the decorators, here I'm
-registering the function <cite>serve_pages</cite> with <cite>page</cite> as argument for URL
-patterns <cite>/</cite> and <cite>/&lt;page&gt;</cite>, <cite>_BASE_URL</cite> here is mount point of
-application it can be just <cite>/</cite> or <cite>/mountpoint</cite> depending on that URL
-registered changes. Now I need to modify code for all <cite>url_for</cite> in my
-template to look like below</p>
-<div class="highlight"><pre><span></span><span class="n">url_for</span><span class="p">(</span><span class="s1">&#39;.serve_pages&#39;</span><span class="p">,</span> <span class="n">page</span><span class="o">=</span><span class="s1">&#39;/License&#39;</span><span class="p">)</span> <span class="c1"># for /License</span>
-<span class="n">url_for</span><span class="p">(</span><span class="s1">&#39;.serve_pages&#39;</span><span class="p">)</span> <span class="c1"># which will turn in to /index.html</span>
-</pre></div>
-<p>The <cite>.</cite> in front of function is for referring current Blueprint, in my
-case the Flask will consider it as <cite>frontend.serve_pages</cite> as function
-name and generates appropriate URL at run time.</p>
-<p>So my fault was misunderstanding <cite>endpoint</cite> argument as URL endpoint
-but where as its actually function name supposed to serve the
-page. But when using MethodViews I can simply convert class to a
-function with my preferred name just like <cite>UserAPI.as_view('/')</cite> so
-<cite>url_for('/')</cite> just works.</p>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      flask, 
-      notetoself, 
-      programming, 
-      python, 
-      webapp, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Note to Self: How to use url_for in Flask application | Random Ramblings</title><meta name=description content="Just a note to self on how to use url_for in Flask application and jinja2 template system."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/using-url-for-in-flask.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/using-url-for-in-flask.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/using-url-for-in-flask.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Note to Self: How to use url_for in Flask application"><meta property="og:description" content="Just a note to self on how to use url_for in Flask application and jinja2 template system."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2014-05-02T11:50:00+05:30"><meta property="article:modified_time" content="2014-05-02T11:50:00+05:30"><meta property="article:tag" content="Python"><meta property="article:tag" content="Programming"><meta property="article:tag" content="Flask"><meta property="article:tag" content="Webapp"><meta property="article:tag" content="Notetoself"><meta name=twitter:card content="summary"><meta name=twitter:title content="Note to Self: How to use url_for in Flask application"><meta name=twitter:description content="Just a note to self on how to use url_for in Flask application and jinja2 template system."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Note to Self: How to use url_for in Flask application","item":"https://copyninja.in/blog/using-url-for-in-flask.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Note to Self: How to use url_for in Flask application","name":"Note to Self: How to use url_for in Flask application","description":"Just a note to self on how to use url_for in Flask application and jinja2 template system.","keywords":["python","programming","flask","webapp","notetoself"],"articleBody":"url_for is normally used to avoid hard coding of URL in Flask based webapps. I’ve been using it in SILPA port written using Flask by. But this was written long back and written as POC to show for Santhosh author of SILPA app which even managed to go into production :-). Recently I started organizing the code and started using flask.Blueprint which was previously written using flask.views.MethodView class and here I started facing problem with old templates. I’m just gonna explain what is the difference when using url_for with MethodView and Blueprint.\nLets have some sample code for MethodView first, this code is from Flask documentation.\nfrom flask.views import MethodView class UserAPI(MethodView): def get(self): users = User.query.all() ... def post(self): user = User.from_form_data(request.form) ... app.add_url_rule('/users/', view_func=UserAPI.as_view('users')) Here we have a view which is derived from MethodView which has logic on how to handle the requests. We use add_url_rule to register rule to handle /users/ url end point and we pass the class as view function which is done by as_view class method and we can refer this method in our Jinja2 templates using name users. So a statement like\nurl_for('users') in our templates will be converted to /users/ URL when page is rendered to client by Flask.\nNow when I replaced the MethodView in favor of Blueprint I started getting up werkzeug.routing.BuildError thrown on my face and I had no clue why!. Yeah I know I’m bad at reading documentation but even after reading documentation I was still thinking that\nurl_for('/') should return me a proper URL and I was wondering why its failing. Finally after re-reading documentation for url_for it was becoming clear to me, url_for definition looks like below\nflask.url_for(endpoint, **values) Here endpoint is actually a function which is supposed to be serving the URL and **values is the arguments for this function. The URL in question should be defined in python code using decorator. In my case following is the new function serving the web pages for SILPA.\nbp = Blueprint('frontend', __name__) @bp.route(_BASE_URL, defaults={'page': 'index.html'}) @bp.route(_BASE_URL + '\u003cpage\u003e') def serve_pages(page): if page == \"index.html\": return render_template('index.html', title='SILPA', main_page=_BASE_URL, modules=_modulename_to_display) elif page == \"License\": return render_template('license.html', title='SILPA License', main_page=_BASE_URL, modules=_modulename_to_display) elif page == \"Credits\": return render_template('credits.html', title='Credits', main_page=_BASE_URL, modules=_modulename_to_display) elif page == \"Contact\": return render_template('contact.html', title='Contact SILPA Team', main_page=_BASE_URL, modules=_modulename_to_display) else: # modules requested!. if page in _display_module_map: return render_template(_display_module_map[page] + '.html', title=page, main_page=_BASE_URL, modules=_modulename_to_display) else: # Did we encounter something which is not registered by us? return abort(404) You can ignore function code but just note the decorators, here I’m registering the function serve_pages with page as argument for URL patterns / and /\u003cpage\u003e, _BASE_URL here is mount point of application it can be just / or /mountpoint depending on that URL registered changes. Now I need to modify code for all url_for in my template to look like below\nurl_for('.serve_pages', page='/License') # for /License url_for('.serve_pages') # which will turn in to /index.html The . in front of function is for referring current Blueprint, in my case the Flask will consider it as frontend.serve_pages as function name and generates appropriate URL at run time.\nSo my fault was misunderstanding endpoint argument as URL endpoint but where as its actually function name supposed to serve the page. But when using MethodViews I can simply convert class to a function with my preferred name just like UserAPI.as_view(’/’) so url_for(’/’) just works.\n","wordCount":"562","inLanguage":"en","datePublished":"2014-05-02T11:50:00+05:30","dateModified":"2014-05-02T11:50:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/using-url-for-in-flask.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Note to Self: How to use url_for in Flask application</h1><div class=post-meta><span title=2014-05-02T11:50:00+05:30>May 2, 2014</span>&nbsp;·&nbsp;<span>3 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><div class="post-content md-content"><p><span class=title-ref>url_for</span> is normally used to avoid hard coding of URL in Flask based webapps. I&rsquo;ve been using it in SILPA <a href=https://github.com/Project-SILPA/Silpa-Flask>port</a> written using Flask by. But this was written long back and written as POC to show for Santhosh author of SILPA app which even managed to go into production :-). Recently I started organizing the code and started using <span class=title-ref>flask.Blueprint</span> which was previously written using <span class=title-ref>flask.views.MethodView</span> class and here I started facing problem with old templates. I&rsquo;m just gonna explain what is the difference when using url_for with <span class=title-ref>MethodView</span> and <span class=title-ref>Blueprint</span>.</p><p>Lets have some sample code for <span class=title-ref>MethodView</span> first, this code is from <span class=title-ref>Flask</span> documentation.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=kn>from</span> <span class=nn>flask.views</span> <span class=kn>import</span> <span class=n>MethodView</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>class</span> <span class=nc>UserAPI</span><span class=p>(</span><span class=n>MethodView</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>   <span class=k>def</span> <span class=nf>get</span><span class=p>(</span><span class=bp>self</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>       <span class=n>users</span> <span class=o>=</span> <span class=n>User</span><span class=o>.</span><span class=n>query</span><span class=o>.</span><span class=n>all</span><span class=p>()</span>
+</span></span><span class=line><span class=cl>           <span class=o>...</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>   <span class=k>def</span> <span class=nf>post</span><span class=p>(</span><span class=bp>self</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>       <span class=n>user</span> <span class=o>=</span> <span class=n>User</span><span class=o>.</span><span class=n>from_form_data</span><span class=p>(</span><span class=n>request</span><span class=o>.</span><span class=n>form</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>           <span class=o>...</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=n>app</span><span class=o>.</span><span class=n>add_url_rule</span><span class=p>(</span><span class=s1>&#39;/users/&#39;</span><span class=p>,</span> <span class=n>view_func</span><span class=o>=</span><span class=n>UserAPI</span><span class=o>.</span><span class=n>as_view</span><span class=p>(</span><span class=s1>&#39;users&#39;</span><span class=p>))</span>
+</span></span></code></pre></div><p>Here we have a view which is derived from <span class=title-ref>MethodView</span> which has logic on how to handle the requests. We use <span class=title-ref>add_url_rule</span> to register rule to handle <span class=title-ref>/users/</span> url end point and we pass the class as view function which is done by <span class=title-ref>as_view</span> class method and we can refer this method in our Jinja2 templates using name <span class=title-ref>users</span>. So a statement like</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>url_for</span><span class=p>(</span><span class=s1>&#39;users&#39;</span><span class=p>)</span>
+</span></span></code></pre></div><p>in our templates will be converted to <span class=title-ref>/users/</span> URL when page is rendered to client by Flask.</p><p>Now when I replaced the <span class=title-ref>MethodView</span> in favor of <span class=title-ref>Blueprint</span> I started getting up <span class=title-ref>werkzeug.routing.BuildError</span> thrown on my face and I had no clue why!. Yeah I know I&rsquo;m bad at reading documentation but even after reading documentation I was still thinking that</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>url_for</span><span class=p>(</span><span class=s1>&#39;/&#39;</span><span class=p>)</span>
+</span></span></code></pre></div><p>should return me a proper URL and I was wondering why its failing. Finally after re-reading documentation for <span class=title-ref>url_for</span> it was becoming clear to me, <span class=title-ref>url_for</span> definition looks like below</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>flask</span><span class=o>.</span><span class=n>url_for</span><span class=p>(</span><span class=n>endpoint</span><span class=p>,</span> <span class=o>**</span><span class=n>values</span><span class=p>)</span>
+</span></span></code></pre></div><p>Here <span class=title-ref>endpoint</span> is actually a function which is supposed to be serving the URL and <span class=title-ref>**values</span> is the arguments for this function. The URL in question should be defined in python code using decorator. In my case following is the new function serving the web pages for SILPA.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>bp</span> <span class=o>=</span> <span class=n>Blueprint</span><span class=p>(</span><span class=s1>&#39;frontend&#39;</span><span class=p>,</span> <span class=vm>__name__</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=nd>@bp.route</span><span class=p>(</span><span class=n>_BASE_URL</span><span class=p>,</span> <span class=n>defaults</span><span class=o>=</span><span class=p>{</span><span class=s1>&#39;page&#39;</span><span class=p>:</span> <span class=s1>&#39;index.html&#39;</span><span class=p>})</span>
+</span></span><span class=line><span class=cl><span class=nd>@bp.route</span><span class=p>(</span><span class=n>_BASE_URL</span> <span class=o>+</span> <span class=s1>&#39;&lt;page&gt;&#39;</span><span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=k>def</span> <span class=nf>serve_pages</span><span class=p>(</span><span class=n>page</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>   <span class=k>if</span> <span class=n>page</span> <span class=o>==</span> <span class=s2>&#34;index.html&#34;</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>      <span class=k>return</span> <span class=n>render_template</span><span class=p>(</span><span class=s1>&#39;index.html&#39;</span><span class=p>,</span> <span class=n>title</span><span class=o>=</span><span class=s1>&#39;SILPA&#39;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                               <span class=n>main_page</span><span class=o>=</span><span class=n>_BASE_URL</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                               <span class=n>modules</span><span class=o>=</span><span class=n>_modulename_to_display</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>   <span class=k>elif</span> <span class=n>page</span> <span class=o>==</span> <span class=s2>&#34;License&#34;</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>      <span class=k>return</span> <span class=n>render_template</span><span class=p>(</span><span class=s1>&#39;license.html&#39;</span><span class=p>,</span> <span class=n>title</span><span class=o>=</span><span class=s1>&#39;SILPA License&#39;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                                <span class=n>main_page</span><span class=o>=</span><span class=n>_BASE_URL</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                                <span class=n>modules</span><span class=o>=</span><span class=n>_modulename_to_display</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>   <span class=k>elif</span> <span class=n>page</span> <span class=o>==</span> <span class=s2>&#34;Credits&#34;</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>           <span class=k>return</span> <span class=n>render_template</span><span class=p>(</span><span class=s1>&#39;credits.html&#39;</span><span class=p>,</span> <span class=n>title</span><span class=o>=</span><span class=s1>&#39;Credits&#39;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                                <span class=n>main_page</span><span class=o>=</span><span class=n>_BASE_URL</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                                <span class=n>modules</span><span class=o>=</span><span class=n>_modulename_to_display</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>   <span class=k>elif</span> <span class=n>page</span> <span class=o>==</span> <span class=s2>&#34;Contact&#34;</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>           <span class=k>return</span> <span class=n>render_template</span><span class=p>(</span><span class=s1>&#39;contact.html&#39;</span><span class=p>,</span> <span class=n>title</span><span class=o>=</span><span class=s1>&#39;Contact SILPA Team&#39;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                                <span class=n>main_page</span><span class=o>=</span><span class=n>_BASE_URL</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                                <span class=n>modules</span><span class=o>=</span><span class=n>_modulename_to_display</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>   <span class=k>else</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>           <span class=c1># modules requested!.</span>
+</span></span><span class=line><span class=cl>           <span class=k>if</span> <span class=n>page</span> <span class=ow>in</span> <span class=n>_display_module_map</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>               <span class=k>return</span> <span class=n>render_template</span><span class=p>(</span><span class=n>_display_module_map</span><span class=p>[</span><span class=n>page</span><span class=p>]</span> <span class=o>+</span> <span class=s1>&#39;.html&#39;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                                    <span class=n>title</span><span class=o>=</span><span class=n>page</span><span class=p>,</span> <span class=n>main_page</span><span class=o>=</span><span class=n>_BASE_URL</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>                                    <span class=n>modules</span><span class=o>=</span><span class=n>_modulename_to_display</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>       <span class=k>else</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>           <span class=c1># Did we encounter something which is not registered by us?</span>
+</span></span><span class=line><span class=cl>       <span class=k>return</span> <span class=n>abort</span><span class=p>(</span><span class=mi>404</span><span class=p>)</span>
+</span></span></code></pre></div><p>You can ignore function code but just note the decorators, here I&rsquo;m registering the function <span class=title-ref>serve_pages</span> with <span class=title-ref>page</span> as argument for URL patterns <span class=title-ref>/</span> and <span class=title-ref>/&lt;page></span>, <span class=title-ref>_BASE_URL</span> here is mount point of application it can be just <span class=title-ref>/</span> or <span class=title-ref>/mountpoint</span> depending on that URL registered changes. Now I need to modify code for all <span class=title-ref>url_for</span> in my template to look like below</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>url_for</span><span class=p>(</span><span class=s1>&#39;.serve_pages&#39;</span><span class=p>,</span> <span class=n>page</span><span class=o>=</span><span class=s1>&#39;/License&#39;</span><span class=p>)</span> <span class=c1># for /License</span>
+</span></span><span class=line><span class=cl><span class=n>url_for</span><span class=p>(</span><span class=s1>&#39;.serve_pages&#39;</span><span class=p>)</span> <span class=c1># which will turn in to /index.html</span>
+</span></span></code></pre></div><p>The <span class=title-ref>.</span> in front of function is for referring current Blueprint, in my case the Flask will consider it as <span class=title-ref>frontend.serve_pages</span> as function name and generates appropriate URL at run time.</p><p>So my fault was misunderstanding <span class=title-ref>endpoint</span> argument as URL endpoint but where as its actually function name supposed to serve the page. But when using MethodViews I can simply convert class to a function with my preferred name just like <span class=title-ref>UserAPI.as_view(&rsquo;/&rsquo;)</span> so <span class=title-ref>url_for(&rsquo;/&rsquo;)</span> just works.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/python.html>Python</a></li><li><a href=https://copyninja.in/tags/programming.html>Programming</a></li><li><a href=https://copyninja.in/tags/flask.html>Flask</a></li><li><a href=https://copyninja.in/tags/webapp.html>Webapp</a></li><li><a href=https://copyninja.in/tags/notetoself.html>Notetoself</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/dnssec-copyninja-dot-info.html><span class=title>« Prev</span>
+<span>Enabling DNSSEC for copyninja.info</span>
+</a><a class=next href=https://copyninja.in/blog/dynamic-module-loading.html><span class=title>Next »</span>
+<span>Loading Python modules/plug-ins at runtime</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

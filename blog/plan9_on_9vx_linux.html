@@ -1,95 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Running Plan9 using 9vx - using vx32 sandboxing library </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="plan9" />
-    <meta name="tags" content="debian" />
-    <meta name="tags" content="9vx" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/plan9_on_9vx_linux.html">Running Plan9 using 9vx - using vx32 sandboxing library</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Feb 21, 2015
- By copyninja
- under plan9
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>Now a days I'm more and more attracted towards Plan9, an Operating
-System meant to be the successor of UNIX and created by same people
-who created original UNIX. I'm always baffled by the simplicity of
-Plan9. Sadly Plan9 never took off for whatever reasons.</p>
-<p>I've been for a while trying to run Plan9, I ran Plan9 on Raspberry Pi
-model B using 9pi, but I couldn't experiment with it more due to some
-restrictions in my home setup.</p>
-<p>I installed original Plan9 4th Edition from Bell labs (now part of
-Alcatel-Lucent), I will write about it in on different post. But
-running virtual machine on my system is again PITA as system is
-already old (3 and half year). I came across the <a class="reference external" href="http://swtch.com/9vx/">9vx</a> which is port of Plan9 for FreeBSD, Linux
-and Mac OSX by Russ Cox.</p>
-<p>I downloaded original 9vx version 0.9.12 from Russ's page linked
-above. The archive contains a Plan9 rootfs along with precompiled 9vx
-binaries for Linux, FreeBSD and Mac OS X. I ran the Linux binary but
-it crashed.</p>
-<div class="highlight"><pre><span></span>./9vx.Linux<span class="w"> </span>-u<span class="w"> </span>glenda
-</pre></div>
-<p>I was seeing some illegal instruction error in dmesg. I didn't bother
-to do more investigation.</p>
-<p>A bit of googling showed me Arch Linux's <a class="reference external" href="https://wiki.archlinux.org/index.php/9vx">wiki page on 9vx</a>. I got errors trying to
-compile the original vx32 from <a class="reference external" href="https://bitbucket.org/rsc/vx32">rsc's repository</a> but later saw that AUR 9vx package
-is built from different repository forked from rsc's found <a class="reference external" href="https://bitbucket.org/rminnich/vx32">here</a>.</p>
-<p>I cloned the repository to local and compiled it, I don't really
-remember if I had installed any additional packages. But if you get
-error you will know what additional thing is required. After
-compilation the 9vx binary is found inside <cite>src/9vx/9vx</cite>. I used this
-newly compiled 9vx to run the the rootfs I downloaded from Russ's
-website.</p>
-<div class="highlight"><pre><span></span>9vx<span class="w"> </span>-u<span class="w"> </span>glenda<span class="w"> </span>-r<span class="w"> </span>/path/to/extracted/9vx-0.9.12/
-</pre></div>
-<p>This launches Plan9 and allows you to work inside Plan9. The good part
-is its not resource hungry and still looks like you have a VM running
-with Plan9 on it.</p>
-<p>But there seems to be a better way to do this directly from plan9 iso
-from bell labs. It can be found on <a class="reference external" href="http://9fans.net/archive/2010/10/14">9fans list</a>. Now I'm going to try that out
-too :-). And in next post I will share my experience of using Plan9 on
-Qemu.</p>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      9vx, 
-      debian, 
-      plan9, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Running Plan9 using 9vx - using vx32 sandboxing library | Random Ramblings</title><meta name=description content="Running Plan9 using 9vx, a vx32 sandboxing library."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/plan9_on_9vx_linux.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/plan9_on_9vx_linux.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/plan9_on_9vx_linux.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Running Plan9 using 9vx - using vx32 sandboxing library"><meta property="og:description" content="Running Plan9 using 9vx, a vx32 sandboxing library."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2015-02-21T12:32:00+05:30"><meta property="article:modified_time" content="2015-02-21T12:32:00+05:30"><meta property="article:tag" content="Plan9"><meta property="article:tag" content="Debian"><meta property="article:tag" content="9vx"><meta name=twitter:card content="summary"><meta name=twitter:title content="Running Plan9 using 9vx - using vx32 sandboxing library"><meta name=twitter:description content="Running Plan9 using 9vx, a vx32 sandboxing library."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Running Plan9 using 9vx - using vx32 sandboxing library","item":"https://copyninja.in/blog/plan9_on_9vx_linux.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Running Plan9 using 9vx - using vx32 sandboxing library","name":"Running Plan9 using 9vx - using vx32 sandboxing library","description":"Running Plan9 using 9vx, a vx32 sandboxing library.","keywords":["plan9","debian","9vx"],"articleBody":"Now a days I’m more and more attracted towards Plan9, an Operating System meant to be the successor of UNIX and created by same people who created original UNIX. I’m always baffled by the simplicity of Plan9. Sadly Plan9 never took off for whatever reasons.\nI’ve been for a while trying to run Plan9, I ran Plan9 on Raspberry Pi model B using 9pi, but I couldn’t experiment with it more due to some restrictions in my home setup.\nI installed original Plan9 4th Edition from Bell labs (now part of Alcatel-Lucent), I will write about it in on different post. But running virtual machine on my system is again PITA as system is already old (3 and half year). I came across the 9vx which is port of Plan9 for FreeBSD, Linux and Mac OSX by Russ Cox.\nI downloaded original 9vx version 0.9.12 from Russ’s page linked above. The archive contains a Plan9 rootfs along with precompiled 9vx binaries for Linux, FreeBSD and Mac OS X. I ran the Linux binary but it crashed.\n./9vx.Linux -u glenda I was seeing some illegal instruction error in dmesg. I didn’t bother to do more investigation.\nA bit of googling showed me Arch Linux’s wiki page on 9vx. I got errors trying to compile the original vx32 from rsc’s repository but later saw that AUR 9vx package is built from different repository forked from rsc’s found here.\nI cloned the repository to local and compiled it, I don’t really remember if I had installed any additional packages. But if you get error you will know what additional thing is required. After compilation the 9vx binary is found inside src/9vx/9vx. I used this newly compiled 9vx to run the the rootfs I downloaded from Russ’s website.\n9vx -u glenda -r /path/to/extracted/9vx-0.9.12/ This launches Plan9 and allows you to work inside Plan9. The good part is its not resource hungry and still looks like you have a VM running with Plan9 on it.\nBut there seems to be a better way to do this directly from plan9 iso from bell labs. It can be found on 9fans list. Now I’m going to try that out too :-). And in next post I will share my experience of using Plan9 on Qemu.\n","wordCount":"378","inLanguage":"en","datePublished":"2015-02-21T12:32:00+05:30","dateModified":"2015-02-21T12:32:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/plan9_on_9vx_linux.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Running Plan9 using 9vx - using vx32 sandboxing library</h1><div class=post-meta><span title=2015-02-21T12:32:00+05:30>February 21, 2015</span>&nbsp;·&nbsp;<span>2 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><div class="post-content md-content"><p>Now a days I&rsquo;m more and more attracted towards Plan9, an Operating System meant to be the successor of UNIX and created by same people who created original UNIX. I&rsquo;m always baffled by the simplicity of Plan9. Sadly Plan9 never took off for whatever reasons.</p><p>I&rsquo;ve been for a while trying to run Plan9, I ran Plan9 on Raspberry Pi model B using 9pi, but I couldn&rsquo;t experiment with it more due to some restrictions in my home setup.</p><p>I installed original Plan9 4th Edition from Bell labs (now part of Alcatel-Lucent), I will write about it in on different post. But running virtual machine on my system is again PITA as system is already old (3 and half year). I came across the <a href=http://swtch.com/9vx/>9vx</a> which is port of Plan9 for FreeBSD, Linux and Mac OSX by Russ Cox.</p><p>I downloaded original 9vx version 0.9.12 from Russ&rsquo;s page linked above. The archive contains a Plan9 rootfs along with precompiled 9vx binaries for Linux, FreeBSD and Mac OS X. I ran the Linux binary but it crashed.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>./9vx.Linux -u glenda
+</span></span></code></pre></div><p>I was seeing some illegal instruction error in dmesg. I didn&rsquo;t bother to do more investigation.</p><p>A bit of googling showed me Arch Linux&rsquo;s <a href=https://wiki.archlinux.org/index.php/9vx>wiki page on 9vx</a>. I got errors trying to compile the original vx32 from <a href=https://bitbucket.org/rsc/vx32>rsc&rsquo;s repository</a> but later saw that AUR 9vx package is built from different repository forked from rsc&rsquo;s found <a href=https://bitbucket.org/rminnich/vx32>here</a>.</p><p>I cloned the repository to local and compiled it, I don&rsquo;t really remember if I had installed any additional packages. But if you get error you will know what additional thing is required. After compilation the 9vx binary is found inside <span class=title-ref>src/9vx/9vx</span>. I used this newly compiled 9vx to run the the rootfs I downloaded from Russ&rsquo;s website.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>9vx -u glenda -r /path/to/extracted/9vx-0.9.12/
+</span></span></code></pre></div><p>This launches Plan9 and allows you to work inside Plan9. The good part is its not resource hungry and still looks like you have a VM running with Plan9 on it.</p><p>But there seems to be a better way to do this directly from plan9 iso from bell labs. It can be found on <a href=http://9fans.net/archive/2010/10/14>9fans list</a>. Now I&rsquo;m going to try that out too :-). And in next post I will share my experience of using Plan9 on Qemu.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/plan9.html>Plan9</a></li><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li><li><a href=https://copyninja.in/tags/9vx.html>9vx</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/taming_systemd_nsapwn.html><span class=title>« Prev</span>
+<span>Taming systemd-nspawn for running containers</span>
+</a><a class=next href=https://copyninja.in/blog/lxc_howto.html><span class=title>Next »</span>
+<span>Notes: LXC How-To</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

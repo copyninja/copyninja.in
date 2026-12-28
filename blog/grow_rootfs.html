@@ -1,247 +1,144 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Note to Self: Growing the Root File System on First Boot </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="resize2fs" />
-    <meta name="tags" content="notetoself" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/grow_rootfs.html">Note to Self: Growing the Root File System on First Boot</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Feb 16, 2019
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>These 2 are the use cases I came across for expanding root file system.</p>
-<ol class="arabic simple">
-<li>RaspberryPi images which comes in smaller image size like 1GB which you write
-bigger size SD cards like 32GB but you want to use full 32GB of space when
-system comes up.</li>
-<li>You have a VM image which is contains basic server operating system and you want
-to provision the same as a VM with much larger size root file system.</li>
-</ol>
-<p>My current use case was second but I learnt the trick from 1, that is the
-<a class="reference external" href="https://github.com/Debian/raspi3-image-spec">RaspberryPi3 image spec</a> by
-Debian project.</p>
-<p>Idea behind the expanding root file system is first expanding the root file
-system to full available size and then run resize2fs on the expanded partition
-to grow file system. <em>resize2fs</em> is a tool specific for ext2/3/4 file system.
-But this needs to be done before the file system is mounted.</p>
-<p>Here is my modified script from <a class="reference external" href="https://github.com/Debian/raspi3-image-spec/blob/master/rpi3-resizerootfs">raspi3-image-spec repo</a>.
-Only difference is I've changed the logic of extracting root partition device to
-my need, and of course added comments based on my understanding.</p>
-<pre class="code shell literal-block">
-<span class="ch">#!/bin/sh
-</span><span class="w">
-</span><span class="c1"># Just extracts root partition and removes partition number to get the device
-# name eg. /dev/sda1 becomes /dev/sda
-</span><span class="nv">roottmp</span><span class="o">=</span><span class="k">$(</span>lsblk<span class="w"> </span>-l<span class="w"> </span>-o<span class="w"> </span>NAME,MOUNTPOINT<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'/$'</span><span class="k">)</span><span class="w">
-</span><span class="nv">rootpart</span><span class="o">=</span>/dev/<span class="si">${</span><span class="nv">roottmp</span><span class="p">%% */</span><span class="si">}</span><span class="w">
-</span><span class="nv">rootdev</span><span class="o">=</span><span class="si">${</span><span class="nv">rootpart</span><span class="p">%1</span><span class="si">}</span><span class="w">
-
-</span><span class="c1"># Use sfdisk to extend partition to all available free space on device.
-</span>flock<span class="w"> </span><span class="nv">$rootdev</span><span class="w"> </span>sfdisk<span class="w"> </span>-f<span class="w"> </span><span class="nv">$rootdev</span><span class="w"> </span>-N<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="s">&lt;&lt;EOF
-,+
-EOF</span><span class="w">
-
-</span>sleep<span class="w"> </span><span class="m">5</span><span class="w">
-
-</span><span class="c1"># Wait for all pending udev events to be handled
-</span>udevadm<span class="w"> </span>settle<span class="w">
-
-</span>sleep<span class="w"> </span><span class="m">5</span><span class="w">
-
-</span><span class="c1"># detect the changes to partition (we extended it).
-</span>flock<span class="w"> </span><span class="nv">$rootdev</span><span class="w"> </span>partprobe<span class="w"> </span><span class="nv">$rootdev</span><span class="w">
-
-</span><span class="c1"># remount the root partition in read write mode
-</span>mount<span class="w"> </span>-o<span class="w"> </span>remount,rw<span class="w"> </span><span class="nv">$rootpart</span><span class="w">
-
-</span><span class="c1"># Finally grow the file system on root partition
-</span>resize2fs<span class="w"> </span><span class="nv">$rootpart</span><span class="w">
-
-</span><span class="nb">exit</span><span class="w"> </span>0fs
-</pre>
-<p>raspi3-image-spec uses <a class="reference external" href="https://github.com/Debian/raspi3-image-spec/blob/master/rpi3-resizerootfs.service">sytemd service</a>
-file to execute this script just before any file system is mounted. This is done
-by a making service execute before <em>local-fs.pre</em> target. From the man page for
-<em>systemd.special</em></p>
-<blockquote>
-<dl class="docutils">
-<dt>local-fs.target</dt>
-<dd>systemd-fstab-generator(3) automatically adds dependencies of type
-Before= to all mount units that refer to local mount points for this
-target unit. In addition, it adds dependencies of type Wants= to this
-target unit for those mounts listed in /etc/fstab that have the auto
-mount option set.</dd>
-</dl>
-</blockquote>
-<p>Service also disables itself on executing to avoid re-runs on every boot. I've
-used the service file from raspi3-image-spec as is.</p>
-<div class="section" id="testing-with-vm">
-<h2>Testing with VM</h2>
-<p><em>raspi3-image-spec</em> is well tested, but I wanted to make sure this works with my
-use case for VM. Since I didn't have any spare physical disks to experiment with
-I used kpartx with raw file images. Here is what I did</p>
-<ol class="arabic simple">
-<li>Created a stretch image using vmdb2 with grub installed. Image size is 1.5G</li>
-<li>I created another raw disk using fallocate of 4G size.</li>
-<li>I created a partition on 4G disk.</li>
-<li>Loop mounted the disk and wrote 1.5G image on it using dd</li>
-<li>Finally created a VM using virt-install  with this loop mounted device as
-root disk.</li>
-</ol>
-<p>Below is my vmdb configuration yml again derived from <a class="reference external" href="https://github.com/Debian/raspi3-image-spec/blob/master/raspi3.yaml">raspi3-image-spec</a> one with
-some modifications to suit my needs.</p>
-<pre class="code yaml literal-block">
-<span class="c1"># See https://wiki.debian.org/RaspberryPi3 for known issues and more details.</span><span class="w">
-</span><span class="nt">steps</span><span class="p">:</span><span class="w">
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">mkimg</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;{{</span><span class="nv"> </span><span class="s">output</span><span class="nv"> </span><span class="s">}}&quot;</span><span class="w">
-  </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">1.5G</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">mklabel</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">msdos</span><span class="w">
-  </span><span class="nt">device</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;{{</span><span class="nv"> </span><span class="s">output</span><span class="nv"> </span><span class="s">}}&quot;</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">mkpart</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">primary</span><span class="w">
-  </span><span class="nt">device</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;{{</span><span class="nv"> </span><span class="s">output</span><span class="nv"> </span><span class="s">}}&quot;</span><span class="w">
-  </span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">0%</span><span class="w">
-  </span><span class="nt">end</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">100%</span><span class="w">
-  </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">kpartx</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;{{</span><span class="nv"> </span><span class="s">output</span><span class="nv"> </span><span class="s">}}&quot;</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">mkfs</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">ext4</span><span class="w">
-  </span><span class="nt">partition</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-  </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">RASPIROOT</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">mount</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">unpack-rootfs</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">debootstrap</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">stretch</span><span class="w">
-  </span><span class="nt">mirror</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">http://localhost:3142/deb.debian.org/debian</span><span class="w">
-  </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-  </span><span class="nt">variant</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">minbase</span><span class="w">
-  </span><span class="nt">components</span><span class="p">:</span><span class="w">
-  </span><span class="p-Indicator">-</span><span class="w"> </span><span class="l-Scalar-Plain">main</span><span class="w">
-  </span><span class="p-Indicator">-</span><span class="w"> </span><span class="l-Scalar-Plain">contrib</span><span class="w">
-  </span><span class="p-Indicator">-</span><span class="w"> </span><span class="l-Scalar-Plain">non-free</span><span class="w">
-  </span><span class="nt">unless</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">rootfs_unpacked</span><span class="w">
-
-</span><span class="c1"># TODO(https://bugs.debian.org/877855): remove this workaround once</span><span class="w">
-</span><span class="c1"># debootstrap is fixed</span><span class="w">
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">chroot</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-  </span><span class="nt">shell</span><span class="p">:</span><span class="w"> </span><span class="p-Indicator">|</span><span class="w">
-    </span><span class="no">echo 'deb http://deb.debian.org/debian buster main contrib non-free' &gt; /etc/apt/sources.list</span><span class="w">
-    </span><span class="no">apt-get update</span><span class="w">
-  </span><span class="nt">unless</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">rootfs_unpacked</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">apt</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">install</span><span class="w">
-  </span><span class="nt">packages</span><span class="p">:</span><span class="w">
-  </span><span class="p-Indicator">-</span><span class="w"> </span><span class="l-Scalar-Plain">ssh</span><span class="w">
-  </span><span class="p-Indicator">-</span><span class="w"> </span><span class="l-Scalar-Plain">parted</span><span class="w">
-  </span><span class="p-Indicator">-</span><span class="w"> </span><span class="l-Scalar-Plain">dosfstools</span><span class="w">
-  </span><span class="p-Indicator">-</span><span class="w"> </span><span class="l-Scalar-Plain">linux-image-amd64</span><span class="w">
-  </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-  </span><span class="nt">unless</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">rootfs_unpacked</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">grub</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">bios</span><span class="w">
-  </span><span class="nt">tag</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">cache-rootfs</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-  </span><span class="nt">unless</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">rootfs_unpacked</span><span class="w">
-
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">shell</span><span class="p">:</span><span class="w"> </span><span class="p-Indicator">|</span><span class="w">
-     </span><span class="no">echo &quot;experimental&quot; &gt; &quot;${ROOT?}/etc/hostname&quot;</span><span class="w">
-
-     </span><span class="no"># '..VyaTFxP8kT6' is crypt.crypt('raspberry', '..')</span><span class="w">
-     </span><span class="no">sed -i 's,root:[^:]*,root:..VyaTFxP8kT6,' &quot;${ROOT?}/etc/shadow&quot;</span><span class="w">
-
-     </span><span class="no">sed -i 's,#PermitRootLogin prohibit-password,PermitRootLogin yes,g' &quot;${ROOT?}/etc/ssh/sshd_config&quot;</span><span class="w">
-
-     </span><span class="no">install -m 644 -o root -g root fstab &quot;${ROOT?}/etc/fstab&quot;</span><span class="w">
-
-     </span><span class="no">install -m 644 -o root -g root eth0 &quot;${ROOT?}/etc/network/interfaces.d/eth0&quot;</span><span class="w">
-
-     </span><span class="no">install -m 755 -o root -g root rpi3-resizerootfs &quot;${ROOT?}/usr/sbin/rpi3-resizerootfs&quot;</span><span class="w">
-     </span><span class="no">install -m 644 -o root -g root rpi3-resizerootfs.service &quot;${ROOT?}/etc/systemd/system&quot;</span><span class="w">
-     </span><span class="no">mkdir -p &quot;${ROOT?}/etc/systemd/system/systemd-remount-fs.service.requires/&quot;</span><span class="w">
-     </span><span class="no">ln -s /etc/systemd/system/rpi3-resizerootfs.service &quot;${ROOT?}/etc/systemd/system/systemd-remount-fs.service.requires/rpi3-resizerootfs.service&quot;</span><span class="w">
-
-     </span><span class="no">install -m 644 -o root -g root rpi3-generate-ssh-host-keys.service &quot;${ROOT?}/etc/systemd/system&quot;</span><span class="w">
-     </span><span class="no">mkdir -p &quot;${ROOT?}/etc/systemd/system/multi-user.target.requires/&quot;</span><span class="w">
-     </span><span class="no">ln -s /etc/systemd/system/rpi3-generate-ssh-host-keys.service &quot;${ROOT?}/etc/systemd/system/multi-user.target.requires/rpi3-generate-ssh-host-keys.service&quot;</span><span class="w">
-     </span><span class="no">rm -f ${ROOT?}/etc/ssh/ssh_host_*_key*</span><span class="w">
-
-  </span><span class="nt">root-fs</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-
-</span><span class="c1"># Clean up archive cache (likely not useful) and lists (likely outdated) to</span><span class="w">
-</span><span class="c1"># reduce image size by several hundred megabytes.</span><span class="w">
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">chroot</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span><span class="w">
-  </span><span class="nt">shell</span><span class="p">:</span><span class="w"> </span><span class="p-Indicator">|</span><span class="w">
-     </span><span class="no">apt-get clean</span><span class="w">
-     </span><span class="no">rm -rf /var/lib/apt/lists</span><span class="w">
-
-</span><span class="c1"># TODO(https://github.com/larswirzenius/vmdb2/issues/24): remove once vmdb</span><span class="w">
-</span><span class="c1"># clears /etc/resolv.conf on its own.</span><span class="w">
-</span><span class="p-Indicator">-</span><span class="w"> </span><span class="nt">shell</span><span class="p">:</span><span class="w"> </span><span class="p-Indicator">|</span><span class="w">
-     </span><span class="no">rm &quot;${ROOT?}/etc/resolv.conf&quot;</span><span class="w">
-  </span><span class="nt">root-fs</span><span class="p">:</span><span class="w"> </span><span class="l-Scalar-Plain">/</span>
-</pre>
-<p>I could not run with vmdb2 installed from Debian archive, so I cloned
-raspi3-image-spec and used vmdb2 submodule from it. And here are rest of
-commands used for testing the script.</p>
-<pre class="code shell literal-block">
-fallocate<span class="w"> </span>-l<span class="w"> </span>4G<span class="w"> </span>rootdisk.img<span class="w">
-</span><span class="c1"># Create one partition with full disk
-</span>sfdisk<span class="w"> </span>-f<span class="w"> </span>rootdisk.img<span class="w"> </span><span class="s">&lt;&lt;EOF
-,+
-EOF</span><span class="w">
-</span>kpartx<span class="w"> </span>-av<span class="w"> </span>rootdisk.img<span class="w"> </span><span class="c1"># mounts on /dev/loop0 for me
-</span>dd<span class="w"> </span><span class="k">if</span><span class="o">=</span>vmdb.img<span class="w"> </span><span class="nv">of</span><span class="o">=</span>/dev/loop0<span class="w">
-</span>sudo<span class="w"> </span>virt-install<span class="w"> </span>--name<span class="w"> </span>experimental<span class="w"> </span>--memory<span class="w"> </span><span class="m">1024</span><span class="w"> </span>--disk<span class="w"> </span><span class="nv">path</span><span class="o">=</span>/dev/loop0<span class="w"> </span>--controller<span class="w"> </span><span class="nv">type</span><span class="o">=</span>scsi,model<span class="o">=</span>virtio-scsi<span class="w"> </span>--boot<span class="w"> </span>hd<span class="w"> </span>--network<span class="w"> </span><span class="nv">bridge</span><span class="o">=</span>lxcbr0
-</pre>
-<p>Once VM booted I could see the root file system is 4G of size instead of 1.5G it
-was after using dd to write image on to it. So success!.</p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      notetoself, 
-      resize2fs, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Note to Self: Growing the Root File System on First Boot | Random Ramblings</title><meta name=description content="Post discusses about expanding root file system of a system to full extent of available space in device."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/grow_rootfs.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/grow_rootfs.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/grow_rootfs.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Note to Self: Growing the Root File System on First Boot"><meta property="og:description" content="Post discusses about expanding root file system of a system to full extent of available space in device."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2019-02-16T22:13:00+05:30"><meta property="article:modified_time" content="2019-02-16T22:13:00+05:30"><meta property="article:tag" content="Resize2fs"><meta property="article:tag" content="Notetoself"><meta name=twitter:card content="summary"><meta name=twitter:title content="Note to Self: Growing the Root File System on First Boot"><meta name=twitter:description content="Post discusses about expanding root file system of a system to full extent of available space in device."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Note to Self: Growing the Root File System on First Boot","item":"https://copyninja.in/blog/grow_rootfs.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Note to Self: Growing the Root File System on First Boot","name":"Note to Self: Growing the Root File System on First Boot","description":"Post discusses about expanding root file system of a system to full extent of available space in device.","keywords":["resize2fs","notetoself"],"articleBody":"These 2 are the use cases I came across for expanding root file system.\nRaspberryPi images which comes in smaller image size like 1GB which you write bigger size SD cards like 32GB but you want to use full 32GB of space when system comes up. You have a VM image which is contains basic server operating system and you want to provision the same as a VM with much larger size root file system. My current use case was second but I learnt the trick from 1, that is the RaspberryPi3 image spec by Debian project.\nIdea behind the expanding root file system is first expanding the root file system to full available size and then run resize2fs on the expanded partition to grow file system. resize2fs is a tool specific for ext2/3/4 file system. But this needs to be done before the file system is mounted.\nHere is my modified script from raspi3-image-spec repo. Only difference is I’ve changed the logic of extracting root partition device to my need, and of course added comments based on my understanding.\n#!/bin/sh # Just extracts root partition and removes partition number to get the device # name eg. /dev/sda1 becomes /dev/sda roottmp=$(lsblk -l -o NAME,MOUNTPOINT | grep '/$') rootpart=/dev/${roottmp%% */} rootdev=${rootpart%1} # Use sfdisk to extend partition to all available free space on device. flock $rootdev sfdisk -f $rootdev -N 2 \u003c\u003cEOF ,+ EOF sleep 5 # Wait for all pending udev events to be handled udevadm settle sleep 5 # detect the changes to partition (we extended it). flock $rootdev partprobe $rootdev # remount the root partition in read write mode mount -o remount,rw $rootpart # Finally grow the file system on root partition resize2fs $rootpart exit 0fs raspi3-image-spec uses sytemd service file to execute this script just before any file system is mounted. This is done by a making service execute before local-fs.pre target. From the man page for systemd.special\nlocal-fs.target\nsystemd-fstab-generator(3) automatically adds dependencies of type Before= to all mount units that refer to local mount points for this target unit. In addition, it adds dependencies of type Wants= to this target unit for those mounts listed in /etc/fstab that have the auto mount option set.\nService also disables itself on executing to avoid re-runs on every boot. I’ve used the service file from raspi3-image-spec as is.\nTesting with VM raspi3-image-spec is well tested, but I wanted to make sure this works with my use case for VM. Since I didn’t have any spare physical disks to experiment with I used kpartx with raw file images. Here is what I did\nCreated a stretch image using vmdb2 with grub installed. Image size is 1.5G I created another raw disk using fallocate of 4G size. I created a partition on 4G disk. Loop mounted the disk and wrote 1.5G image on it using dd Finally created a VM using virt-install with this loop mounted device as root disk. Below is my vmdb configuration yml again derived from raspi3-image-spec one with some modifications to suit my needs.\n# See https://wiki.debian.org/RaspberryPi3 for known issues and more details. steps: - mkimg: \"{{ output }}\" size: 1.5G - mklabel: msdos device: \"{{ output }}\" - mkpart: primary device: \"{{ output }}\" start: 0% end: 100% tag: / - kpartx: \"{{ output }}\" - mkfs: ext4 partition: / label: RASPIROOT - mount: / - unpack-rootfs: / - debootstrap: stretch mirror: http://localhost:3142/deb.debian.org/debian target: / variant: minbase components: - main - contrib - non-free unless: rootfs_unpacked # TODO(https://bugs.debian.org/877855): remove this workaround once # debootstrap is fixed - chroot: / shell: | echo 'deb http://deb.debian.org/debian buster main contrib non-free' \u003e /etc/apt/sources.list apt-get update unless: rootfs_unpacked - apt: install packages: - ssh - parted - dosfstools - linux-image-amd64 tag: / unless: rootfs_unpacked - grub: bios tag: / - cache-rootfs: / unless: rootfs_unpacked - shell: | echo \"experimental\" \u003e \"${ROOT?}/etc/hostname\" # '..VyaTFxP8kT6' is crypt.crypt('raspberry', '..') sed -i 's,root:[^:]*,root:..VyaTFxP8kT6,' \"${ROOT?}/etc/shadow\" sed -i 's,#PermitRootLogin prohibit-password,PermitRootLogin yes,g' \"${ROOT?}/etc/ssh/sshd_config\" install -m 644 -o root -g root fstab \"${ROOT?}/etc/fstab\" install -m 644 -o root -g root eth0 \"${ROOT?}/etc/network/interfaces.d/eth0\" install -m 755 -o root -g root rpi3-resizerootfs \"${ROOT?}/usr/sbin/rpi3-resizerootfs\" install -m 644 -o root -g root rpi3-resizerootfs.service \"${ROOT?}/etc/systemd/system\" mkdir -p \"${ROOT?}/etc/systemd/system/systemd-remount-fs.service.requires/\" ln -s /etc/systemd/system/rpi3-resizerootfs.service \"${ROOT?}/etc/systemd/system/systemd-remount-fs.service.requires/rpi3-resizerootfs.service\" install -m 644 -o root -g root rpi3-generate-ssh-host-keys.service \"${ROOT?}/etc/systemd/system\" mkdir -p \"${ROOT?}/etc/systemd/system/multi-user.target.requires/\" ln -s /etc/systemd/system/rpi3-generate-ssh-host-keys.service \"${ROOT?}/etc/systemd/system/multi-user.target.requires/rpi3-generate-ssh-host-keys.service\" rm -f ${ROOT?}/etc/ssh/ssh_host_*_key* root-fs: / # Clean up archive cache (likely not useful) and lists (likely outdated) to # reduce image size by several hundred megabytes. - chroot: / shell: | apt-get clean rm -rf /var/lib/apt/lists # TODO(https://github.com/larswirzenius/vmdb2/issues/24): remove once vmdb # clears /etc/resolv.conf on its own. - shell: | rm \"${ROOT?}/etc/resolv.conf\" root-fs: / I could not run with vmdb2 installed from Debian archive, so I cloned raspi3-image-spec and used vmdb2 submodule from it. And here are rest of commands used for testing the script.\nfallocate -l 4G rootdisk.img # Create one partition with full disk sfdisk -f rootdisk.img \u003c\u003cEOF ,+ EOF kpartx -av rootdisk.img # mounts on /dev/loop0 for me dd if=vmdb.img of=/dev/loop0 sudo virt-install --name experimental --memory 1024 --disk path=/dev/loop0 --controller type=scsi,model=virtio-scsi --boot hd --network bridge=lxcbr0 Once VM booted I could see the root file system is 4G of size instead of 1.5G it was after using dd to write image on to it. So success!.\n","wordCount":"873","inLanguage":"en","datePublished":"2019-02-16T22:13:00+05:30","dateModified":"2019-02-16T22:13:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/grow_rootfs.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Note to Self: Growing the Root File System on First Boot</h1><div class=post-meta><span title=2019-02-16T22:13:00+05:30>February 16, 2019</span>&nbsp;·&nbsp;<span>5 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#testing-with-vm aria-label="Testing with VM">Testing with VM</a></li></ul></div></details><div class="post-content md-content"><p>These 2 are the use cases I came across for expanding root file system.</p><ol><li>RaspberryPi images which comes in smaller image size like 1GB which you write bigger size SD cards like 32GB but you want to use full 32GB of space when system comes up.</li><li>You have a VM image which is contains basic server operating system and you want to provision the same as a VM with much larger size root file system.</li></ol><p>My current use case was second but I learnt the trick from 1, that is the <a href=https://github.com/Debian/raspi3-image-spec>RaspberryPi3 image spec</a> by Debian project.</p><p>Idea behind the expanding root file system is first expanding the root file system to full available size and then run resize2fs on the expanded partition to grow file system. <em>resize2fs</em> is a tool specific for ext2/3/4 file system. But this needs to be done before the file system is mounted.</p><p>Here is my modified script from <a href=https://github.com/Debian/raspi3-image-spec/blob/master/rpi3-resizerootfs>raspi3-image-spec repo</a>. Only difference is I&rsquo;ve changed the logic of extracting root partition device to my need, and of course added comments based on my understanding.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl><span class=cp>#!/bin/sh
+</span></span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Just extracts root partition and removes partition number to get the device</span>
+</span></span><span class=line><span class=cl><span class=c1># name eg. /dev/sda1 becomes /dev/sda</span>
+</span></span><span class=line><span class=cl><span class=nv>roottmp</span><span class=o>=</span><span class=k>$(</span>lsblk -l -o NAME,MOUNTPOINT <span class=p>|</span> grep <span class=s1>&#39;/$&#39;</span><span class=k>)</span>
+</span></span><span class=line><span class=cl><span class=nv>rootpart</span><span class=o>=</span>/dev/<span class=si>${</span><span class=nv>roottmp</span><span class=p>%% */</span><span class=si>}</span>
+</span></span><span class=line><span class=cl><span class=nv>rootdev</span><span class=o>=</span><span class=si>${</span><span class=nv>rootpart</span><span class=p>%1</span><span class=si>}</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Use sfdisk to extend partition to all available free space on device.</span>
+</span></span><span class=line><span class=cl>flock <span class=nv>$rootdev</span> sfdisk -f <span class=nv>$rootdev</span> -N <span class=m>2</span> <span class=s>&lt;&lt;EOF
+</span></span></span><span class=line><span class=cl><span class=s>,+
+</span></span></span><span class=line><span class=cl><span class=s>EOF</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>sleep <span class=m>5</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Wait for all pending udev events to be handled</span>
+</span></span><span class=line><span class=cl>udevadm settle
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>sleep <span class=m>5</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># detect the changes to partition (we extended it).</span>
+</span></span><span class=line><span class=cl>flock <span class=nv>$rootdev</span> partprobe <span class=nv>$rootdev</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># remount the root partition in read write mode</span>
+</span></span><span class=line><span class=cl>mount -o remount,rw <span class=nv>$rootpart</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Finally grow the file system on root partition</span>
+</span></span><span class=line><span class=cl>resize2fs <span class=nv>$rootpart</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=nb>exit</span> 0fs
+</span></span></code></pre></div><p>raspi3-image-spec uses <a href=https://github.com/Debian/raspi3-image-spec/blob/master/rpi3-resizerootfs.service>sytemd service</a> file to execute this script just before any file system is mounted. This is done by a making service execute before <em>local-fs.pre</em> target. From the man page for <em>systemd.special</em></p><blockquote><p>local-fs.target<br>systemd-fstab-generator(3) automatically adds dependencies of type Before= to all mount units that refer to local mount points for this target unit. In addition, it adds dependencies of type Wants= to this target unit for those mounts listed in /etc/fstab that have the auto mount option set.</p></blockquote><p>Service also disables itself on executing to avoid re-runs on every boot. I&rsquo;ve used the service file from raspi3-image-spec as is.</p><h1 id=testing-with-vm>Testing with VM<a hidden class=anchor aria-hidden=true href=#testing-with-vm>#</a></h1><p><em>raspi3-image-spec</em> is well tested, but I wanted to make sure this works with my use case for VM. Since I didn&rsquo;t have any spare physical disks to experiment with I used kpartx with raw file images. Here is what I did</p><ol><li>Created a stretch image using vmdb2 with grub installed. Image size is 1.5G</li><li>I created another raw disk using fallocate of 4G size.</li><li>I created a partition on 4G disk.</li><li>Loop mounted the disk and wrote 1.5G image on it using dd</li><li>Finally created a VM using virt-install with this loop mounted device as root disk.</li></ol><p>Below is my vmdb configuration yml again derived from <a href=https://github.com/Debian/raspi3-image-spec/blob/master/raspi3.yaml>raspi3-image-spec</a> one with some modifications to suit my needs.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-yaml data-lang=yaml><span class=line><span class=cl><span class=c># See https://wiki.debian.org/RaspberryPi3 for known issues and more details.</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=nt>steps</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>mkimg</span><span class=p>:</span><span class=w> </span><span class=s2>&#34;{{ output }}&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>size</span><span class=p>:</span><span class=w> </span><span class=l>1.5G</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>mklabel</span><span class=p>:</span><span class=w> </span><span class=l>msdos</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>device</span><span class=p>:</span><span class=w> </span><span class=s2>&#34;{{ output }}&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>mkpart</span><span class=p>:</span><span class=w> </span><span class=l>primary</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>device</span><span class=p>:</span><span class=w> </span><span class=s2>&#34;{{ output }}&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>start</span><span class=p>:</span><span class=w> </span><span class=l>0%</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>end</span><span class=p>:</span><span class=w> </span><span class=l>100%</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>tag</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>kpartx</span><span class=p>:</span><span class=w> </span><span class=s2>&#34;{{ output }}&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>mkfs</span><span class=p>:</span><span class=w> </span><span class=l>ext4</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>partition</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>label</span><span class=p>:</span><span class=w> </span><span class=l>RASPIROOT</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>mount</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>unpack-rootfs</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>debootstrap</span><span class=p>:</span><span class=w> </span><span class=l>stretch</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>mirror</span><span class=p>:</span><span class=w> </span><span class=l>http://localhost:3142/deb.debian.org/debian</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>target</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>variant</span><span class=p>:</span><span class=w> </span><span class=l>minbase</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>components</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span>- <span class=l>main</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span>- <span class=l>contrib</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span>- <span class=l>non-free</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>unless</span><span class=p>:</span><span class=w> </span><span class=l>rootfs_unpacked</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=c># TODO(https://bugs.debian.org/877855): remove this workaround once</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=c># debootstrap is fixed</span><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>chroot</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>shell</span><span class=p>:</span><span class=w> </span><span class=p>|</span><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>    echo &#39;deb http://deb.debian.org/debian buster main contrib non-free&#39; &gt; /etc/apt/sources.list
+</span></span></span><span class=line><span class=cl><span class=sd>    apt-get update</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>unless</span><span class=p>:</span><span class=w> </span><span class=l>rootfs_unpacked</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>apt</span><span class=p>:</span><span class=w> </span><span class=l>install</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>packages</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span>- <span class=l>ssh</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span>- <span class=l>parted</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span>- <span class=l>dosfstools</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span>- <span class=l>linux-image-amd64</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>tag</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>unless</span><span class=p>:</span><span class=w> </span><span class=l>rootfs_unpacked</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>grub</span><span class=p>:</span><span class=w> </span><span class=l>bios</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>tag</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>cache-rootfs</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>unless</span><span class=p>:</span><span class=w> </span><span class=l>rootfs_unpacked</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>shell</span><span class=p>:</span><span class=w> </span><span class=p>|</span><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     echo &#34;experimental&#34; &gt; &#34;${ROOT?}/etc/hostname&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     # &#39;..VyaTFxP8kT6&#39; is crypt.crypt(&#39;raspberry&#39;, &#39;..&#39;)
+</span></span></span><span class=line><span class=cl><span class=sd>     sed -i &#39;s,root:[^:]*,root:..VyaTFxP8kT6,&#39; &#34;${ROOT?}/etc/shadow&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     sed -i &#39;s,#PermitRootLogin prohibit-password,PermitRootLogin yes,g&#39; &#34;${ROOT?}/etc/ssh/sshd_config&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     install -m 644 -o root -g root fstab &#34;${ROOT?}/etc/fstab&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     install -m 644 -o root -g root eth0 &#34;${ROOT?}/etc/network/interfaces.d/eth0&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     install -m 755 -o root -g root rpi3-resizerootfs &#34;${ROOT?}/usr/sbin/rpi3-resizerootfs&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>     install -m 644 -o root -g root rpi3-resizerootfs.service &#34;${ROOT?}/etc/systemd/system&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>     mkdir -p &#34;${ROOT?}/etc/systemd/system/systemd-remount-fs.service.requires/&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>     ln -s /etc/systemd/system/rpi3-resizerootfs.service &#34;${ROOT?}/etc/systemd/system/systemd-remount-fs.service.requires/rpi3-resizerootfs.service&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     install -m 644 -o root -g root rpi3-generate-ssh-host-keys.service &#34;${ROOT?}/etc/systemd/system&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>     mkdir -p &#34;${ROOT?}/etc/systemd/system/multi-user.target.requires/&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>     ln -s /etc/systemd/system/rpi3-generate-ssh-host-keys.service &#34;${ROOT?}/etc/systemd/system/multi-user.target.requires/rpi3-generate-ssh-host-keys.service&#34;
+</span></span></span><span class=line><span class=cl><span class=sd>     rm -f ${ROOT?}/etc/ssh/ssh_host_*_key*</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>root-fs</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=c># Clean up archive cache (likely not useful) and lists (likely outdated) to</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=c># reduce image size by several hundred megabytes.</span><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>chroot</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>shell</span><span class=p>:</span><span class=w> </span><span class=p>|</span><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     apt-get clean
+</span></span></span><span class=line><span class=cl><span class=sd>     rm -rf /var/lib/apt/lists</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=c># TODO(https://github.com/larswirzenius/vmdb2/issues/24): remove once vmdb</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=c># clears /etc/resolv.conf on its own.</span><span class=w>
+</span></span></span><span class=line><span class=cl>- <span class=nt>shell</span><span class=p>:</span><span class=w> </span><span class=p>|</span><span class=sd>
+</span></span></span><span class=line><span class=cl><span class=sd>     rm &#34;${ROOT?}/etc/resolv.conf&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>root-fs</span><span class=p>:</span><span class=w> </span><span class=l>/</span><span class=w>
+</span></span></span></code></pre></div><p>I could not run with vmdb2 installed from Debian archive, so I cloned raspi3-image-spec and used vmdb2 submodule from it. And here are rest of commands used for testing the script.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>fallocate -l 4G rootdisk.img
+</span></span><span class=line><span class=cl><span class=c1># Create one partition with full disk</span>
+</span></span><span class=line><span class=cl>sfdisk -f rootdisk.img <span class=s>&lt;&lt;EOF
+</span></span></span><span class=line><span class=cl><span class=s>,+
+</span></span></span><span class=line><span class=cl><span class=s>EOF</span>
+</span></span><span class=line><span class=cl>kpartx -av rootdisk.img <span class=c1># mounts on /dev/loop0 for me</span>
+</span></span><span class=line><span class=cl>dd <span class=k>if</span><span class=o>=</span>vmdb.img <span class=nv>of</span><span class=o>=</span>/dev/loop0
+</span></span><span class=line><span class=cl>sudo virt-install --name experimental --memory <span class=m>1024</span> --disk <span class=nv>path</span><span class=o>=</span>/dev/loop0 --controller <span class=nv>type</span><span class=o>=</span>scsi,model<span class=o>=</span>virtio-scsi --boot hd --network <span class=nv>bridge</span><span class=o>=</span>lxcbr0
+</span></span></code></pre></div><p>Once VM booted I could see the root file system is 4G of size instead of 1.5G it was after using dd to write image on to it. So success!.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/resize2fs.html>Resize2fs</a></li><li><a href=https://copyninja.in/tags/notetoself.html>Notetoself</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/live_install_debian.html><span class=title>« Prev</span>
+<span>Installing Debian from GRML Live CD</span>
+</a><a class=next href=https://copyninja.in/blog/golang_spake2_5.html><span class=title>Next »</span>
+<span>SPAKE2 in Golang: Implementing Groups</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

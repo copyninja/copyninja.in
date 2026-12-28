@@ -1,172 +1,112 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Forwarding host port to service in container </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="iptables" />
-    <meta name="tags" content="firewall" />
-    <meta name="tags" content="container" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/port_forward_container.html">Forwarding host port to service in container</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Nov 09, 2015
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <div class="section" id="problem">
-<h2>Problem</h2>
-<p>I've lxc container running distcc daemon and I would like to forward
-the distcc traffic coming to my host system to container.</p>
-</div>
-<div class="section" id="solution">
-<h2>Solution</h2>
-<p>Following simple script which uses iptable did the job.</p>
-<div class="highlight"><pre><span></span><span class="w"> </span><span class="c1">#!/bin/sh</span>
-<span class="w"> </span><span class="nb">set</span><span class="w"> </span>-e
-
-
-usage<span class="o">()</span><span class="w"> </span><span class="o">{</span>
-<span class="w">    </span>cat<span class="w"> </span><span class="s">&lt;&lt;EOF</span>
-<span class="s">    $(basename $0) [options] &lt;in-interface&gt; &lt;out-interface&gt; &lt;port&gt; &lt;destination&gt;</span>
-
-<span class="s">    --clear           Clear the previous rules before inserting new</span>
-<span class="s">                      ones</span>
-
-<span class="s">    --protocol        Protocol for the rules to use.</span>
-
-<span class="s">    in-interface      Interface on which incoming traffic is expected</span>
-<span class="s">    out-interface     Interface to which incoming traffic is to be</span>
-<span class="s">                      forwarded.</span>
-
-<span class="s">    port              Port to be forwarded. Can be integer or string</span>
-<span class="s">                      from /etc/services.</span>
-<span class="s">    destination       IP and port of the destination system to which</span>
-<span class="s">                      traffic needs to be forwarded. This should be in</span>
-<span class="s">                      form &lt;destination_ip:port&gt;</span>
-
-<span class="s">(C) 2015 Vasudev Kamath - This program comes with ABSOLUTELY NO</span>
-<span class="s">WARRANTY. This is free software, and you are welcome to redistribute</span>
-<span class="s">it under the GNU GPL Version 3 (or later) License</span>
-
-<span class="s">EOF</span>
-<span class="o">}</span>
-
-setup_portforwarding<span class="w"> </span><span class="o">()</span><span class="w"> </span><span class="o">{</span>
-<span class="w">    </span><span class="nb">local</span><span class="w"> </span><span class="nv">protocol</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$1</span><span class="s2">&quot;</span>
-<span class="w">    </span>iptables<span class="w"> </span>-t<span class="w"> </span>nat<span class="w"> </span>-A<span class="w"> </span>PREROUTING<span class="w"> </span>-i<span class="w"> </span><span class="nv">$IN_INTERFACE</span><span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$protocol</span><span class="s2">&quot;</span><span class="w"> </span>--dport<span class="w"> </span><span class="nv">$PORT</span><span class="w"> </span><span class="se">\</span>
-<span class="w">           </span>-j<span class="w"> </span>DNAT<span class="w"> </span>--to<span class="w"> </span><span class="nv">$DESTINATION</span>
-<span class="w">    </span>iptables<span class="w"> </span>-A<span class="w"> </span>FORWARD<span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$protocol</span><span class="s2">&quot;</span><span class="w"> </span>-d<span class="w"> </span><span class="si">${</span><span class="nv">DESTINATION</span><span class="p">%%</span><span class="se">\:</span><span class="p">*</span><span class="si">}</span><span class="w"> </span>--dport<span class="w"> </span><span class="nv">$PORT</span><span class="w"> </span>-j<span class="w"> </span>ACCEPT
-
-<span class="w">    </span><span class="c1"># Returning packet should have gateway IP</span>
-<span class="w">    </span>iptables<span class="w"> </span>-t<span class="w"> </span>nat<span class="w"> </span>-A<span class="w"> </span>POSTROUTING<span class="w"> </span>-s<span class="w"> </span><span class="si">${</span><span class="nv">DESTINATION</span><span class="p">%%</span><span class="se">\:</span><span class="p">*</span><span class="si">}</span><span class="w"> </span>-o<span class="w"> </span><span class="se">\</span>
-<span class="w">           </span><span class="nv">$IN_INTERFACE</span><span class="w"> </span>-j<span class="w"> </span>SNAT<span class="w"> </span>--to<span class="w"> </span><span class="si">${</span><span class="nv">IN_IP</span><span class="p">%%</span><span class="se">\/</span><span class="p">*</span><span class="si">}</span>
-
-<span class="o">}</span>
-
-<span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="w"> </span>-ne<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
-<span class="w">    </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;You need to be root to run this script&quot;</span>
-<span class="w">    </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span>
-<span class="k">fi</span>
-
-<span class="k">while</span><span class="w"> </span>true<span class="p">;</span><span class="w"> </span><span class="k">do</span>
-<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$1</span><span class="s2">&quot;</span><span class="w"> </span><span class="k">in</span>
-<span class="w">      </span>--clear<span class="o">)</span>
-<span class="w">          </span><span class="nv">CLEAR_RULES</span><span class="o">=</span><span class="m">1</span>
-<span class="w">          </span><span class="nb">shift</span>
-<span class="w">          </span><span class="p">;;</span>
-<span class="w">      </span>--protocol<span class="p">|</span>--protocol<span class="o">=</span>*?<span class="o">)</span>
-<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$1</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;--protocol&quot;</span><span class="w"> </span>-a<span class="w"> </span>-n<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$2</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="k">then</span>
-<span class="w">          </span><span class="nv">PROTOCOL</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$2</span><span class="s2">&quot;</span>
-<span class="w">          </span><span class="nb">shift</span><span class="w"> </span><span class="m">2</span>
-<span class="w">      </span><span class="k">elif</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">1</span><span class="p">#--protocol=</span><span class="si">}</span><span class="s2">&quot;</span><span class="w"> </span>!<span class="o">=</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$1</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
-<span class="w">          </span><span class="nv">PROTOCOL</span><span class="o">=</span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">1$-</span><span class="p">-protocol=</span><span class="si">}</span><span class="s2">&quot;</span>
-<span class="w">          </span><span class="nb">shift</span><span class="w"> </span><span class="m">1</span>
-<span class="w">      </span><span class="k">else</span>
-<span class="w">          </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;You need to specify protocl (tcp|udp)&quot;</span>
-<span class="w">          </span><span class="nb">exit</span><span class="w"> </span><span class="m">2</span>
-<span class="w">      </span><span class="k">fi</span>
-<span class="w">      </span><span class="p">;;</span>
-
-<span class="w">      </span>*<span class="o">)</span>
-<span class="w">          </span><span class="k">break</span>
-<span class="w">          </span><span class="p">;;</span>
-<span class="w">    </span><span class="k">esac</span>
-<span class="k">done</span>
-
-<span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="nv">$#</span><span class="w"> </span>-ne<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
-<span class="w">    </span>usage<span class="w"> </span><span class="nv">$0</span>
-<span class="w">    </span><span class="nb">exit</span><span class="w"> </span><span class="m">2</span>
-<span class="k">fi</span>
-
-<span class="nv">IN_INTERFACE</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$1</span><span class="s2">&quot;</span>
-<span class="nv">OUT_INTERFACE</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$2</span><span class="s2">&quot;</span>
-<span class="nv">PORT</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$3</span><span class="s2">&quot;</span>
-<span class="nv">DESTINATION</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$4</span><span class="s2">&quot;</span>
-
-<span class="c1"># Get the incoming interface IP. This is used for SNAT.</span>
-<span class="nv">IN_IP</span><span class="o">=</span><span class="k">$(</span>ip<span class="w"> </span>addr<span class="w"> </span>show<span class="w"> </span><span class="nv">$IN_INTERFACE</span><span class="p">|</span><span class="se">\</span>
-<span class="w">             </span>perl<span class="w"> </span>-nE<span class="w"> </span><span class="s1">&#39;/inet\s(.*)\sbrd/ and print $1&#39;</span><span class="k">)</span>
-
-
-<span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-n<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$CLEAR_RULES</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
-<span class="w">    </span>iptables<span class="w"> </span>-t<span class="w"> </span>nat<span class="w"> </span>-X
-<span class="w">    </span>iptables<span class="w"> </span>-t<span class="w"> </span>nat<span class="w"> </span>-F
-<span class="w">    </span>iptables<span class="w"> </span>-F
-<span class="k">fi</span>
-
-<span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-n<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PROTOCOL</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
-<span class="w">    </span>setup_portforwarding<span class="w"> </span><span class="nv">$PROTOCOL</span>
-<span class="k">else</span>
-<span class="w">    </span>setup_portforwarding<span class="w"> </span>tcp
-<span class="w">    </span>setup_portforwarding<span class="w"> </span>udp
-<span class="k">fi</span>
-</pre></div>
-<p>Coming to systemd-nspawn I see there is <em>--port</em> option which takes
-argument in form <em>proto:hostport:destport</em> where proto can be either
-<em>tcp</em> or <em>udp</em>, <em>hostport</em> and <em>destport</em> are number from
-1-65535. This option assumes private networking enabled in the
-container. I've not tried this option yet but that simplifies quite a
-lot of thing, its like -p switch used by <em>docker</em>.</p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      container, 
-      firewall, 
-      iptables, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Forwarding host port to service in container | Random Ramblings</title><meta name=description content="Brief notes on forwarding specific ports to service running in container."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/port_forward_container.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/port_forward_container.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/port_forward_container.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Forwarding host port to service in container"><meta property="og:description" content="Brief notes on forwarding specific ports to service running in container."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2015-11-09T17:06:00+05:30"><meta property="article:modified_time" content="2015-11-09T17:06:00+05:30"><meta property="article:tag" content="Iptables"><meta property="article:tag" content="Firewall"><meta property="article:tag" content="Container"><meta name=twitter:card content="summary"><meta name=twitter:title content="Forwarding host port to service in container"><meta name=twitter:description content="Brief notes on forwarding specific ports to service running in container."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Forwarding host port to service in container","item":"https://copyninja.in/blog/port_forward_container.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Forwarding host port to service in container","name":"Forwarding host port to service in container","description":"Brief notes on forwarding specific ports to service running in container.","keywords":["iptables","firewall","container"],"articleBody":"Problem I’ve lxc container running distcc daemon and I would like to forward the distcc traffic coming to my host system to container.\nSolution Following simple script which uses iptable did the job.\n#!/bin/sh set -e usage() { cat \u003c\u003cEOF $(basename $0) [options] \u003cin-interface\u003e \u003cout-interface\u003e \u003cport\u003e \u003cdestination\u003e --clear Clear the previous rules before inserting new ones --protocol Protocol for the rules to use. in-interface Interface on which incoming traffic is expected out-interface Interface to which incoming traffic is to be forwarded. port Port to be forwarded. Can be integer or string from /etc/services. destination IP and port of the destination system to which traffic needs to be forwarded. This should be in form \u003cdestination_ip:port\u003e (C) 2015 Vasudev Kamath - This program comes with ABSOLUTELY NO WARRANTY. This is free software, and you are welcome to redistribute it under the GNU GPL Version 3 (or later) License EOF } setup_portforwarding () { local protocol=\"$1\" iptables -t nat -A PREROUTING -i $IN_INTERFACE -p \"$protocol\" --dport $PORT \\ -j DNAT --to $DESTINATION iptables -A FORWARD -p \"$protocol\" -d ${DESTINATION%%\\:*} --dport $PORT -j ACCEPT # Returning packet should have gateway IP iptables -t nat -A POSTROUTING -s ${DESTINATION%%\\:*} -o \\ $IN_INTERFACE -j SNAT --to ${IN_IP%%\\/*} } if [ $(id -u) -ne 0 ]; then echo \"You need to be root to run this script\" exit 1 fi while true; do case \"$1\" in --clear) CLEAR_RULES=1 shift ;; --protocol|--protocol=*?) if [ \"$1\" = \"--protocol\" -a -n \"$2\" ];then PROTOCOL=\"$2\" shift 2 elif [ \"${1#--protocol=}\" != \"$1\" ]; then PROTOCOL=\"${1$--protocol=}\" shift 1 else echo \"You need to specify protocl (tcp|udp)\" exit 2 fi ;; *) break ;; esac done if [ $# -ne 4 ]; then usage $0 exit 2 fi IN_INTERFACE=\"$1\" OUT_INTERFACE=\"$2\" PORT=\"$3\" DESTINATION=\"$4\" # Get the incoming interface IP. This is used for SNAT. IN_IP=$(ip addr show $IN_INTERFACE|\\ perl -nE '/inet\\s(.*)\\sbrd/ and print $1') if [ -n \"$CLEAR_RULES\" ]; then iptables -t nat -X iptables -t nat -F iptables -F fi if [ -n \"$PROTOCOL\" ]; then setup_portforwarding $PROTOCOL else setup_portforwarding tcp setup_portforwarding udp fi Coming to systemd-nspawn I see there is –port option which takes argument in form proto:hostport:destport where proto can be either tcp or udp, hostport and destport are number from 1-65535. This option assumes private networking enabled in the container. I’ve not tried this option yet but that simplifies quite a lot of thing, its like -p switch used by docker.\n","wordCount":"401","inLanguage":"en","datePublished":"2015-11-09T17:06:00+05:30","dateModified":"2015-11-09T17:06:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/port_forward_container.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Forwarding host port to service in container</h1><div class=post-meta><span title=2015-11-09T17:06:00+05:30>November 9, 2015</span>&nbsp;·&nbsp;<span>2 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#problem aria-label=Problem>Problem</a></li><li><a href=#solution aria-label=Solution>Solution</a></li></ul></div></details><div class="post-content md-content"><h1 id=problem>Problem<a hidden class=anchor aria-hidden=true href=#problem>#</a></h1><p>I&rsquo;ve lxc container running distcc daemon and I would like to forward the distcc traffic coming to my host system to container.</p><h1 id=solution>Solution<a hidden class=anchor aria-hidden=true href=#solution>#</a></h1><p>Following simple script which uses iptable did the job.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl> <span class=c1>#!/bin/sh</span>
+</span></span><span class=line><span class=cl> <span class=nb>set</span> -e
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>usage<span class=o>()</span> <span class=o>{</span>
+</span></span><span class=line><span class=cl>    cat <span class=s>&lt;&lt;EOF
+</span></span></span><span class=line><span class=cl><span class=s>    $(basename $0) [options] &lt;in-interface&gt; &lt;out-interface&gt; &lt;port&gt; &lt;destination&gt;
+</span></span></span><span class=line><span class=cl><span class=s>
+</span></span></span><span class=line><span class=cl><span class=s>    --clear           Clear the previous rules before inserting new
+</span></span></span><span class=line><span class=cl><span class=s>                      ones
+</span></span></span><span class=line><span class=cl><span class=s>
+</span></span></span><span class=line><span class=cl><span class=s>    --protocol        Protocol for the rules to use.
+</span></span></span><span class=line><span class=cl><span class=s>
+</span></span></span><span class=line><span class=cl><span class=s>    in-interface      Interface on which incoming traffic is expected
+</span></span></span><span class=line><span class=cl><span class=s>    out-interface     Interface to which incoming traffic is to be
+</span></span></span><span class=line><span class=cl><span class=s>                      forwarded.
+</span></span></span><span class=line><span class=cl><span class=s>
+</span></span></span><span class=line><span class=cl><span class=s>    port              Port to be forwarded. Can be integer or string
+</span></span></span><span class=line><span class=cl><span class=s>                      from /etc/services.
+</span></span></span><span class=line><span class=cl><span class=s>    destination       IP and port of the destination system to which
+</span></span></span><span class=line><span class=cl><span class=s>                      traffic needs to be forwarded. This should be in
+</span></span></span><span class=line><span class=cl><span class=s>                      form &lt;destination_ip:port&gt;
+</span></span></span><span class=line><span class=cl><span class=s>
+</span></span></span><span class=line><span class=cl><span class=s>(C) 2015 Vasudev Kamath - This program comes with ABSOLUTELY NO
+</span></span></span><span class=line><span class=cl><span class=s>WARRANTY. This is free software, and you are welcome to redistribute
+</span></span></span><span class=line><span class=cl><span class=s>it under the GNU GPL Version 3 (or later) License
+</span></span></span><span class=line><span class=cl><span class=s>
+</span></span></span><span class=line><span class=cl><span class=s>EOF</span>
+</span></span><span class=line><span class=cl><span class=o>}</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>setup_portforwarding <span class=o>()</span> <span class=o>{</span>
+</span></span><span class=line><span class=cl>    <span class=nb>local</span> <span class=nv>protocol</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$1</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl>    iptables -t nat -A PREROUTING -i <span class=nv>$IN_INTERFACE</span> -p <span class=s2>&#34;</span><span class=nv>$protocol</span><span class=s2>&#34;</span> --dport <span class=nv>$PORT</span> <span class=se>\
+</span></span></span><span class=line><span class=cl>       -j DNAT --to <span class=nv>$DESTINATION</span>
+</span></span><span class=line><span class=cl>    iptables -A FORWARD -p <span class=s2>&#34;</span><span class=nv>$protocol</span><span class=s2>&#34;</span> -d <span class=si>${</span><span class=nv>DESTINATION</span><span class=p>%%</span><span class=se>\:</span><span class=p>*</span><span class=si>}</span> --dport <span class=nv>$PORT</span> -j ACCEPT
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=c1># Returning packet should have gateway IP</span>
+</span></span><span class=line><span class=cl>    iptables -t nat -A POSTROUTING -s <span class=si>${</span><span class=nv>DESTINATION</span><span class=p>%%</span><span class=se>\:</span><span class=p>*</span><span class=si>}</span> -o <span class=se>\
+</span></span></span><span class=line><span class=cl>       <span class=nv>$IN_INTERFACE</span> -j SNAT --to <span class=si>${</span><span class=nv>IN_IP</span><span class=p>%%</span><span class=se>\/</span><span class=p>*</span><span class=si>}</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=o>}</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>if</span> <span class=o>[</span> <span class=k>$(</span>id -u<span class=k>)</span> -ne <span class=m>0</span> <span class=o>]</span><span class=p>;</span> <span class=k>then</span>
+</span></span><span class=line><span class=cl>    <span class=nb>echo</span> <span class=s2>&#34;You need to be root to run this script&#34;</span>
+</span></span><span class=line><span class=cl>    <span class=nb>exit</span> <span class=m>1</span>
+</span></span><span class=line><span class=cl><span class=k>fi</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>while</span> true<span class=p>;</span> <span class=k>do</span>
+</span></span><span class=line><span class=cl>    <span class=k>case</span> <span class=s2>&#34;</span><span class=nv>$1</span><span class=s2>&#34;</span> in
+</span></span><span class=line><span class=cl>  --clear<span class=o>)</span>
+</span></span><span class=line><span class=cl>      <span class=nv>CLEAR_RULES</span><span class=o>=</span><span class=m>1</span>
+</span></span><span class=line><span class=cl>      <span class=nb>shift</span>
+</span></span><span class=line><span class=cl>      <span class=p>;;</span>
+</span></span><span class=line><span class=cl>  --protocol<span class=p>|</span>--protocol<span class=o>=</span>*?<span class=o>)</span>
+</span></span><span class=line><span class=cl>  <span class=k>if</span> <span class=o>[</span> <span class=s2>&#34;</span><span class=nv>$1</span><span class=s2>&#34;</span> <span class=o>=</span> <span class=s2>&#34;--protocol&#34;</span> -a -n <span class=s2>&#34;</span><span class=nv>$2</span><span class=s2>&#34;</span> <span class=o>]</span><span class=p>;</span><span class=k>then</span>
+</span></span><span class=line><span class=cl>      <span class=nv>PROTOCOL</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$2</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl>      <span class=nb>shift</span> <span class=m>2</span>
+</span></span><span class=line><span class=cl>  <span class=k>elif</span> <span class=o>[</span> <span class=s2>&#34;</span><span class=si>${</span><span class=nv>1</span><span class=p>#--protocol=</span><span class=si>}</span><span class=s2>&#34;</span> !<span class=o>=</span> <span class=s2>&#34;</span><span class=nv>$1</span><span class=s2>&#34;</span> <span class=o>]</span><span class=p>;</span> <span class=k>then</span>
+</span></span><span class=line><span class=cl>      <span class=nv>PROTOCOL</span><span class=o>=</span><span class=s2>&#34;</span><span class=si>${</span><span class=nv>1$-</span><span class=p>-protocol=</span><span class=si>}</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl>      <span class=nb>shift</span> <span class=m>1</span>
+</span></span><span class=line><span class=cl>  <span class=k>else</span>
+</span></span><span class=line><span class=cl>      <span class=nb>echo</span> <span class=s2>&#34;You need to specify protocl (tcp|udp)&#34;</span>
+</span></span><span class=line><span class=cl>      <span class=nb>exit</span> <span class=m>2</span>
+</span></span><span class=line><span class=cl>  <span class=k>fi</span>
+</span></span><span class=line><span class=cl>  <span class=p>;;</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>  *<span class=o>)</span>
+</span></span><span class=line><span class=cl>      <span class=nb>break</span>
+</span></span><span class=line><span class=cl>      <span class=p>;;</span>
+</span></span><span class=line><span class=cl>    <span class=k>esac</span>
+</span></span><span class=line><span class=cl><span class=k>done</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>if</span> <span class=o>[</span> <span class=nv>$#</span> -ne <span class=m>4</span> <span class=o>]</span><span class=p>;</span> <span class=k>then</span>
+</span></span><span class=line><span class=cl>    usage <span class=nv>$0</span>
+</span></span><span class=line><span class=cl>    <span class=nb>exit</span> <span class=m>2</span>
+</span></span><span class=line><span class=cl><span class=k>fi</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=nv>IN_INTERFACE</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$1</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl><span class=nv>OUT_INTERFACE</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$2</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl><span class=nv>PORT</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$3</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl><span class=nv>DESTINATION</span><span class=o>=</span><span class=s2>&#34;</span><span class=nv>$4</span><span class=s2>&#34;</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># Get the incoming interface IP. This is used for SNAT.</span>
+</span></span><span class=line><span class=cl><span class=nv>IN_IP</span><span class=o>=</span><span class=k>$(</span>ip addr show <span class=nv>$IN_INTERFACE</span><span class=p>|</span><span class=se>\
+</span></span></span><span class=line><span class=cl>         perl -nE <span class=s1>&#39;/inet\s(.*)\sbrd/ and print $1&#39;</span><span class=k>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>if</span> <span class=o>[</span> -n <span class=s2>&#34;</span><span class=nv>$CLEAR_RULES</span><span class=s2>&#34;</span> <span class=o>]</span><span class=p>;</span> <span class=k>then</span>
+</span></span><span class=line><span class=cl>    iptables -t nat -X
+</span></span><span class=line><span class=cl>    iptables -t nat -F
+</span></span><span class=line><span class=cl>    iptables -F
+</span></span><span class=line><span class=cl><span class=k>fi</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>if</span> <span class=o>[</span> -n <span class=s2>&#34;</span><span class=nv>$PROTOCOL</span><span class=s2>&#34;</span> <span class=o>]</span><span class=p>;</span> <span class=k>then</span>
+</span></span><span class=line><span class=cl>    setup_portforwarding <span class=nv>$PROTOCOL</span>
+</span></span><span class=line><span class=cl><span class=k>else</span>
+</span></span><span class=line><span class=cl>    setup_portforwarding tcp
+</span></span><span class=line><span class=cl>    setup_portforwarding udp
+</span></span><span class=line><span class=cl><span class=k>fi</span>
+</span></span></code></pre></div><p>Coming to systemd-nspawn I see there is <em>&ndash;port</em> option which takes argument in form <em>proto:hostport:destport</em> where proto can be either <em>tcp</em> or <em>udp</em>, <em>hostport</em> and <em>destport</em> are number from 1-65535. This option assumes private networking enabled in the container. I&rsquo;ve not tried this option yet but that simplifies quite a lot of thing, its like -p switch used by <em>docker</em>.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/iptables.html>Iptables</a></li><li><a href=https://copyninja.in/tags/firewall.html>Firewall</a></li><li><a href=https://copyninja.in/tags/container.html>Container</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/systemd_automount_entry.html><span class=title>« Prev</span>
+<span>Mount ordering and automount options in systemd</span>
+</a><a class=next href=https://copyninja.in/blog/taming_systemd_nsapwn.html><span class=title>Next »</span>
+<span>Taming systemd-nspawn for running containers</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

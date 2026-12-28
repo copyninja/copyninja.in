@@ -1,149 +1,31 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Biboumi - A XMPP - IRC Gateway </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="xmpp" />
-    <meta name="tags" content="irc" />
-    <meta name="tags" content="gateway" />
-    <meta name="tags" content="mobile" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/xmpp-irc-gateway.html">Biboumi - A XMPP - IRC Gateway</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Mar 11, 2018
- By copyninja
- under misc
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>IRC is a communication mode (technically a communication protocol) used by many
-Free Software projects for communication and collaboration. It is serving these
-projects well even 30 years after its inception. Though I'm pretty much okay
-with IRC I had a problem of not able to use IRC from the mobile phones. Main
-problem is the inconsistent network connection, where IRC needs always to be
-connected. This is where I came across <em>Biboumi</em>.</p>
-<p><em>Biboumi</em> by itself does not have anything to do with mobile phones, its just a
-gateway which will allow you to connect with IRC channel as if it is a XMPP MUC
-room from any XMPP client. Benefit of this is it allows to enjoy some of XMPP
-feature in your IRC channel (not all but those which can be mapped).</p>
-<p>I run <em>Biboumi</em> with my <em>ejabbered</em> instance and there by now I can connect to
-some of the <em>Debian</em> IRC channel directly from my phone using <em>Conversations</em>
-XMPP client for Android.</p>
-<p><em>Biboumi</em> is packaged for Debian, though I'm co-maintainer of the package most
-hardwork is done by <em>Jonas Smedegaard</em> in keeping the package in shape. It is
-also available for <em>stretch-backports</em> (though slightly outdated as its not
-packaged by us for backports). Once you install the package, copy example
-configuration file from <cite>/usr/share/doc/biboumi/examples/example.conf</cite> to
-<cite>/etc/biboumi/biboumi.cfg</cite> and modify the values as needed. Below is my sample
-file with password redacted.</p>
-<div class="highlight"><pre><span></span><span class="na">hostname</span><span class="o">=</span><span class="s">biboumi.localhost</span>
-<span class="na">password</span><span class="o">=</span><span class="s">xxx</span>
-<span class="na">db_name</span><span class="o">=</span><span class="s">/var/lib/biboumi/biboumi.sqlite</span>
-<span class="c1">#log_file=/var/log/biboumi/biboumi.log</span>
-<span class="na">log_level</span><span class="o">=</span><span class="s">0</span>
-<span class="na">admin</span><span class="o">=</span><span class="s">vasudev@copyninja.info</span>
-<span class="na">port</span><span class="o">=</span><span class="s">8888</span>
-<span class="na">realname_customization</span><span class="o">=</span><span class="s">true</span>
-<span class="na">realname_from_jid</span><span class="o">=</span><span class="s">false</span>
-</pre></div>
-<p>Explanation for all the key, values in the configuration file is available in
-the man page (man biboumi).</p>
-<p>Biboumi is configured as external component of the XMPP server. In
-my case I'm using ejabberd to host my XMPP service. Below is the configuration
-needed for allowing biboumi to connect with ejabberd.</p>
-<div class="highlight"><pre><span></span><span class="w"> </span><span class="nt">listen</span><span class="p">:</span>
-<span class="p p-Indicator">-</span>
-<span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8888</span>
-<span class="w">  </span><span class="nt">ip</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;127.0.0.1&quot;</span>
-<span class="w">  </span><span class="nt">module</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ejabberd_service</span>
-<span class="w">  </span><span class="nt">acess</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span>
-<span class="w">  </span><span class="nt">hosts</span><span class="p">:</span>
-<span class="w">    </span><span class="s">&quot;biboumi.localhost&quot;</span><span class="p p-Indicator">:</span>
-<span class="w">       </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">xxx</span>
-</pre></div>
-<p><cite>password</cite> field in biboumi configuration should match password value in your
-XMPP server configuration.</p>
-<p>After doing above configuration reload ejabberd (or your XMPP server) and start
-biboumi. Biboumi package provides systemd service file so you might need to
-enable it first. That's it now you have an XMPP to IRC gateway ready.</p>
-<p>You might notice that I'm using local host name for <em>hostname</em> key as well as
-<em>ip</em> field in ejabberd configuration. This is because TLS support was added to
-<em>biboumi</em> Debian package only after 7.2 release as botan 2.x was not available
-till that point in Debian. Hence using proper domain name and making biboumi
-listen to public will be not safe at least prior to Debian package version
-7.2-2. Also making the biboumi service public means you will also need to handle
-spam bots trying to connect from your service to IRC, which might get your VPS
-banned from IRC.</p>
-<div class="section" id="connection-semantics">
-<h2>Connection Semantics</h2>
-<p>Once biboumi is configured and running you can now use XMPP client of your
-choice (Gajim, Conversation etc.) to connect to IRC. To connect to OFTC from
-your XMPP client you need to following address in <em>Group Chat</em> section</p>
-<p><cite>%irc.oftc.net&#64;biboumi.localhost</cite></p>
-<p>Replace part after &#64; to what you have configured in <em>hostname</em> field in biboumi
-configuration. To join a specific channel on a IRC server you need to join the
-group conversation with following format</p>
-<p><cite>#channel%irc.example.com&#64;biboumi.localhost</cite></p>
-<p>If your nick name is registered and you would want to identify yourself to IRC
-server you can do that by joining in group conversation with NickServ using
-following address</p>
-<p><cite>nickserv%irc.example.org&#64;biboumi.localhost</cite></p>
-<p>Once connected you can send NickServ command directly in this virtual channel.
-Like <cite>identify password nick</cite>. It is also possible to configure your XMPP
-clients like Gajim to send <a class="reference external" href="https://xmpp.org/extensions/xep-0050.html">Ad-Hoc commands</a> on connection to particular IRC
-server for identifying your self with IRC servers. But this part I did not get
-working in Gajim.</p>
-<p>If you are running your own XMPP server then <em>biboumi</em> gives you best way to
-connect to IRC from your mobile phones. And with applications like
-<em>Conversation</em> running XMPP application won't be hard on your phone battery.</p>
-<dl class="docutils">
-<dt><strong>Resources</strong></dt>
-<dd><ul class="first last simple">
-<li><a class="reference external" href="https://lab.louiz.org/louiz/biboumi/blob/master/doc/biboumi.1.rst#configuration">Biboumi documentation</a></li>
-<li><a class="reference external" href="https://conversations.im/">Conversations</a></li>
-<li><a class="reference external" href="https://docs.ejabberd.im/admin/configuration/">ejabberd documentation</a></li>
-</ul>
-</dd>
-</dl>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      gateway, 
-      irc, 
-      mobile, 
-      xmpp, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Biboumi - A XMPP - IRC Gateway | Random Ramblings</title><meta name=description content="A brief post explaining biboumi and its usage."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/xmpp-irc-gateway.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/xmpp-irc-gateway.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/xmpp-irc-gateway.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Biboumi - A XMPP - IRC Gateway"><meta property="og:description" content="A brief post explaining biboumi and its usage."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2018-03-11T10:49:00+05:30"><meta property="article:modified_time" content="2018-03-11T10:49:00+05:30"><meta property="article:tag" content="Xmpp"><meta property="article:tag" content="Irc"><meta property="article:tag" content="Gateway"><meta property="article:tag" content="Mobile"><meta name=twitter:card content="summary"><meta name=twitter:title content="Biboumi - A XMPP - IRC Gateway"><meta name=twitter:description content="A brief post explaining biboumi and its usage."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Biboumi - A XMPP - IRC Gateway","item":"https://copyninja.in/blog/xmpp-irc-gateway.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Biboumi - A XMPP - IRC Gateway","name":"Biboumi - A XMPP - IRC Gateway","description":"A brief post explaining biboumi and its usage.","keywords":["xmpp","irc","gateway","mobile"],"articleBody":"IRC is a communication mode (technically a communication protocol) used by many Free Software projects for communication and collaboration. It is serving these projects well even 30 years after its inception. Though I’m pretty much okay with IRC I had a problem of not able to use IRC from the mobile phones. Main problem is the inconsistent network connection, where IRC needs always to be connected. This is where I came across Biboumi.\nBiboumi by itself does not have anything to do with mobile phones, its just a gateway which will allow you to connect with IRC channel as if it is a XMPP MUC room from any XMPP client. Benefit of this is it allows to enjoy some of XMPP feature in your IRC channel (not all but those which can be mapped).\nI run Biboumi with my ejabbered instance and there by now I can connect to some of the Debian IRC channel directly from my phone using Conversations XMPP client for Android.\nBiboumi is packaged for Debian, though I’m co-maintainer of the package most hardwork is done by Jonas Smedegaard in keeping the package in shape. It is also available for stretch-backports (though slightly outdated as its not packaged by us for backports). Once you install the package, copy example configuration file from /usr/share/doc/biboumi/examples/example.conf to /etc/biboumi/biboumi.cfg and modify the values as needed. Below is my sample file with password redacted.\nhostname=biboumi.localhost password=xxx db_name=/var/lib/biboumi/biboumi.sqlite #log_file=/var/log/biboumi/biboumi.log log_level=0 admin=vasudev@copyninja.info port=8888 realname_customization=true realname_from_jid=false Explanation for all the key, values in the configuration file is available in the man page (man biboumi).\nBiboumi is configured as external component of the XMPP server. In my case I’m using ejabberd to host my XMPP service. Below is the configuration needed for allowing biboumi to connect with ejabberd.\nlisten: - port: 8888 ip: \"127.0.0.1\" module: ejabberd_service acess: all hosts: \"biboumi.localhost\": password: xxx password field in biboumi configuration should match password value in your XMPP server configuration.\nAfter doing above configuration reload ejabberd (or your XMPP server) and start biboumi. Biboumi package provides systemd service file so you might need to enable it first. That’s it now you have an XMPP to IRC gateway ready.\nYou might notice that I’m using local host name for hostname key as well as ip field in ejabberd configuration. This is because TLS support was added to biboumi Debian package only after 7.2 release as botan 2.x was not available till that point in Debian. Hence using proper domain name and making biboumi listen to public will be not safe at least prior to Debian package version 7.2-2. Also making the biboumi service public means you will also need to handle spam bots trying to connect from your service to IRC, which might get your VPS banned from IRC.\nConnection Semantics Once biboumi is configured and running you can now use XMPP client of your choice (Gajim, Conversation etc.) to connect to IRC. To connect to OFTC from your XMPP client you need to following address in Group Chat section\n%irc.oftc.net@biboumi.localhost\nReplace part after @ to what you have configured in hostname field in biboumi configuration. To join a specific channel on a IRC server you need to join the group conversation with following format\n#channel%irc.example.com@biboumi.localhost\nIf your nick name is registered and you would want to identify yourself to IRC server you can do that by joining in group conversation with NickServ using following address\nnickserv%irc.example.org@biboumi.localhost\nOnce connected you can send NickServ command directly in this virtual channel. Like identify password nick. It is also possible to configure your XMPP clients like Gajim to send Ad-Hoc commands on connection to particular IRC server for identifying your self with IRC servers. But this part I did not get working in Gajim.\nIf you are running your own XMPP server then biboumi gives you best way to connect to IRC from your mobile phones. And with applications like Conversation running XMPP application won’t be hard on your phone battery.\nResources\nBiboumi documentation Conversations ejabberd documentation ","wordCount":"664","inLanguage":"en","datePublished":"2018-03-11T10:49:00+05:30","dateModified":"2018-03-11T10:49:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/xmpp-irc-gateway.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Biboumi - A XMPP - IRC Gateway</h1><div class=post-meta><span title=2018-03-11T10:49:00+05:30>March 11, 2018</span>&nbsp;·&nbsp;<span>4 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#connection-semantics aria-label="Connection Semantics">Connection Semantics</a></li></ul></div></details><div class="post-content md-content"><p>IRC is a communication mode (technically a communication protocol) used by many Free Software projects for communication and collaboration. It is serving these projects well even 30 years after its inception. Though I&rsquo;m pretty much okay with IRC I had a problem of not able to use IRC from the mobile phones. Main problem is the inconsistent network connection, where IRC needs always to be connected. This is where I came across <em>Biboumi</em>.</p><p><em>Biboumi</em> by itself does not have anything to do with mobile phones, its just a gateway which will allow you to connect with IRC channel as if it is a XMPP MUC room from any XMPP client. Benefit of this is it allows to enjoy some of XMPP feature in your IRC channel (not all but those which can be mapped).</p><p>I run <em>Biboumi</em> with my <em>ejabbered</em> instance and there by now I can connect to some of the <em>Debian</em> IRC channel directly from my phone using <em>Conversations</em> XMPP client for Android.</p><p><em>Biboumi</em> is packaged for Debian, though I&rsquo;m co-maintainer of the package most hardwork is done by <em>Jonas Smedegaard</em> in keeping the package in shape. It is also available for <em>stretch-backports</em> (though slightly outdated as its not packaged by us for backports). Once you install the package, copy example configuration file from <span class=title-ref>/usr/share/doc/biboumi/examples/example.conf</span> to <span class=title-ref>/etc/biboumi/biboumi.cfg</span> and modify the values as needed. Below is my sample file with password redacted.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-ini data-lang=ini><span class=line><span class=cl><span class=na>hostname</span><span class=o>=</span><span class=s>biboumi.localhost</span>
+</span></span><span class=line><span class=cl><span class=na>password</span><span class=o>=</span><span class=s>xxx</span>
+</span></span><span class=line><span class=cl><span class=na>db_name</span><span class=o>=</span><span class=s>/var/lib/biboumi/biboumi.sqlite</span>
+</span></span><span class=line><span class=cl><span class=c1>#log_file=/var/log/biboumi/biboumi.log</span>
+</span></span><span class=line><span class=cl><span class=na>log_level</span><span class=o>=</span><span class=s>0</span>
+</span></span><span class=line><span class=cl><span class=na>admin</span><span class=o>=</span><span class=s>vasudev@copyninja.info</span>
+</span></span><span class=line><span class=cl><span class=na>port</span><span class=o>=</span><span class=s>8888</span>
+</span></span><span class=line><span class=cl><span class=na>realname_customization</span><span class=o>=</span><span class=s>true</span>
+</span></span><span class=line><span class=cl><span class=na>realname_from_jid</span><span class=o>=</span><span class=s>false</span>
+</span></span></code></pre></div><p>Explanation for all the key, values in the configuration file is available in the man page (man biboumi).</p><p>Biboumi is configured as external component of the XMPP server. In my case I&rsquo;m using ejabberd to host my XMPP service. Below is the configuration needed for allowing biboumi to connect with ejabberd.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-yaml data-lang=yaml><span class=line><span class=cl><span class=w> </span><span class=nt>listen</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl>-<span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>port</span><span class=p>:</span><span class=w> </span><span class=m>8888</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>ip</span><span class=p>:</span><span class=w> </span><span class=s2>&#34;127.0.0.1&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>module</span><span class=p>:</span><span class=w> </span><span class=l>ejabberd_service</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>acess</span><span class=p>:</span><span class=w> </span><span class=l>all</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>  </span><span class=nt>hosts</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=s2>&#34;biboumi.localhost&#34;</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>       </span><span class=nt>password</span><span class=p>:</span><span class=w> </span><span class=l>xxx</span><span class=w>
+</span></span></span></code></pre></div><p><span class=title-ref>password</span> field in biboumi configuration should match password value in your XMPP server configuration.</p><p>After doing above configuration reload ejabberd (or your XMPP server) and start biboumi. Biboumi package provides systemd service file so you might need to enable it first. That&rsquo;s it now you have an XMPP to IRC gateway ready.</p><p>You might notice that I&rsquo;m using local host name for <em>hostname</em> key as well as <em>ip</em> field in ejabberd configuration. This is because TLS support was added to <em>biboumi</em> Debian package only after 7.2 release as botan 2.x was not available till that point in Debian. Hence using proper domain name and making biboumi listen to public will be not safe at least prior to Debian package version 7.2-2. Also making the biboumi service public means you will also need to handle spam bots trying to connect from your service to IRC, which might get your VPS banned from IRC.</p><h1 id=connection-semantics>Connection Semantics<a hidden class=anchor aria-hidden=true href=#connection-semantics>#</a></h1><p>Once biboumi is configured and running you can now use XMPP client of your choice (Gajim, Conversation etc.) to connect to IRC. To connect to OFTC from your XMPP client you need to following address in <em>Group Chat</em> section</p><p><span class=title-ref>%irc.oftc.net@biboumi.localhost</span></p><p>Replace part after @ to what you have configured in <em>hostname</em> field in biboumi configuration. To join a specific channel on a IRC server you need to join the group conversation with following format</p><p><span class=title-ref>#channel%irc.example.com@biboumi.localhost</span></p><p>If your nick name is registered and you would want to identify yourself to IRC server you can do that by joining in group conversation with NickServ using following address</p><p><span class=title-ref><a href=mailto:nickserv%25irc.example.org@biboumi.localhost>nickserv%irc.example.org@biboumi.localhost</a></span></p><p>Once connected you can send NickServ command directly in this virtual channel. Like <span class=title-ref>identify password nick</span>. It is also possible to configure your XMPP clients like Gajim to send <a href=https://xmpp.org/extensions/xep-0050.html>Ad-Hoc commands</a> on connection to particular IRC server for identifying your self with IRC servers. But this part I did not get working in Gajim.</p><p>If you are running your own XMPP server then <em>biboumi</em> gives you best way to connect to IRC from your mobile phones. And with applications like <em>Conversation</em> running XMPP application won&rsquo;t be hard on your phone battery.</p><p><strong>Resources</strong></p><ul><li><a href=https://lab.louiz.org/louiz/biboumi/blob/master/doc/biboumi.1.rst#configuration>Biboumi documentation</a></li><li><a href=https://conversations.im/>Conversations</a></li><li><a href=https://docs.ejabberd.im/admin/configuration/>ejabberd documentation</a></li></ul></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/xmpp.html>Xmpp</a></li><li><a href=https://copyninja.in/tags/irc.html>Irc</a></li><li><a href=https://copyninja.in/tags/gateway.html>Gateway</a></li><li><a href=https://copyninja.in/tags/mobile.html>Mobile</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/docker-dev-environment.html><span class=title>« Prev</span>
+<span>Docker container as Development Environment</span>
+</a><a class=next href=https://copyninja.in/blog/email_setup.html><span class=title>Next »</span>
+<span>My personal Email setup - Notmuch, mbsync, postfix and dovecot</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

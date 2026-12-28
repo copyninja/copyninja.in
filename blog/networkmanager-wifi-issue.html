@@ -1,79 +1,27 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Stop messing with my settings Network Manager </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="network-manager" />
-    <meta name="tags" content="ath9k" />
-    <meta name="tags" content="wifi" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/networkmanager-wifi-issue.html">Stop messing with my settings Network Manager</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Jul 20, 2014
- By copyninja
- under misc
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>I use a laptop with <cite>Atheros</cite> wifi card with <cite>ath9k</cite> driver. I use
-<cite>hostapd</cite> to convert my laptop wifi into AP (Access point) so I can
-share network with my <cite>Nexus 7</cite> and <cite>Kindle</cite>. This has been working
-fine for quite some time till my recent update.</p>
-<p>After recent system update (I use Debian Sid), I couldn't for some
-reason convert my wifi into AP so my device can connect. I can't find
-anything in log nor in hostapd debug messages which is useful to
-trouble shoot the issue. Every time I start the laptop my wifi card
-will be blocked by RF-KILL and I have manually unblock (both hard and
-soft). The script which I use to convert my Wifi into AP is below</p>
-<div class="highlight"><pre><span></span>#Initial wifi interface configuration
-ifconfig &quot;$1&quot; up 192.168.2.1 netmask 255.255.255.0
-sleep 2
-
-# start dhcp
-sudo systemctl restart dnsmasq.service
-
-iptables --flush
-iptables --table nat --flush
-iptables --delete-chain
-iptables -t nat -A POSTROUTING -o &quot;$2&quot; -j MASQUERADE
-iptables -A FORWARD -i &quot;$1&quot; -j ACCEPT
-
-sysctl -w net.ipv4.ip_forward=1
-
-#start hostapd
-hostapd /etc/hostapd/hostapd.conf  &amp;&gt; /dev/null &amp;
-</pre></div>
-<p>I tried rebooting the laptop and for some time I managed to convert my
-wifi into AP, I noticed at same time that Network Manager is not
-started once laptop is booted, yeah this also started happening after
-recent upgrade which I guess is the black magic of systemd. After some
-time I noticed wifi has went down and now I can't bring it up because
-its blocked by RF-KILL. After checking the syslog I noticed following
-lines.</p>
-<pre class="literal-block">
-Jul 18 23:09:30 rudra kernel: [ 1754.891060] IPv6: ADDRCONF(NETDEV_CHANGE): wlan0: link becomes ready
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Stop messing with my settings Network Manager | Random Ramblings</title><meta name=description content="Network Manager toying with wifi card"><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/networkmanager-wifi-issue.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/networkmanager-wifi-issue.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/networkmanager-wifi-issue.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Stop messing with my settings Network Manager"><meta property="og:description" content="Network Manager toying with wifi card"><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2014-07-20T00:39:00+05:30"><meta property="article:modified_time" content="2014-07-20T00:39:00+05:30"><meta property="article:tag" content="Network-Manager"><meta property="article:tag" content="Ath9k"><meta property="article:tag" content="Wifi"><meta name=twitter:card content="summary"><meta name=twitter:title content="Stop messing with my settings Network Manager"><meta name=twitter:description content="Network Manager toying with wifi card"><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Stop messing with my settings Network Manager","item":"https://copyninja.in/blog/networkmanager-wifi-issue.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Stop messing with my settings Network Manager","name":"Stop messing with my settings Network Manager","description":"Network Manager toying with wifi card","keywords":["network-manager","ath9k","wifi"],"articleBody":"I use a laptop with Atheros wifi card with ath9k driver. I use hostapd to convert my laptop wifi into AP (Access point) so I can share network with my Nexus 7 and Kindle. This has been working fine for quite some time till my recent update.\nAfter recent system update (I use Debian Sid), I couldn’t for some reason convert my wifi into AP so my device can connect. I can’t find anything in log nor in hostapd debug messages which is useful to trouble shoot the issue. Every time I start the laptop my wifi card will be blocked by RF-KILL and I have manually unblock (both hard and soft). The script which I use to convert my Wifi into AP is below\n#!/bin/bash #Initial wifi interface configuration ifconfig \"$1\" up 192.168.2.1 netmask 255.255.255.0 sleep 2 # start dhcp sudo systemctl restart dnsmasq.service iptables --flush iptables --table nat --flush iptables --delete-chain iptables -t nat -A POSTROUTING -o \"$2\" -j MASQUERADE iptables -A FORWARD -i \"$1\" -j ACCEPT sysctl -w net.ipv4.ip_forward=1 #start hostapd hostapd /etc/hostapd/hostapd.conf \u0026\u003e /dev/null \u0026 I tried rebooting the laptop and for some time I managed to convert my wifi into AP, I noticed at same time that Network Manager is not started once laptop is booted, yeah this also started happening after recent upgrade which I guess is the black magic of systemd. After some time I noticed wifi has went down and now I can’t bring it up because its blocked by RF-KILL. After checking the syslog I noticed following lines.\nJul 18 23:09:30 rudra kernel: [ 1754.891060] IPv6: ADDRCONF(NETDEV_CHANGE): wlan0: link becomes ready Jul 18 23:09:30 rudra NetworkManager[5485]: \u003cinfo\u003e (mon.wlan0): using nl80211 for WiFi device control Jul 18 23:09:30 rudra NetworkManager[5485]: \u003cinfo\u003e (mon.wlan0): driver supports Access Point (AP) mode Jul 18 23:09:30 rudra NetworkManager[5485]: \u003cinfo\u003e (mon.wlan0): new 802.11 WiFi device (driver: 'ath9k' ifindex: 10) Jul 18 23:09:30 rudra NetworkManager[5485]: \u003cinfo\u003e (mon.wlan0): exported as /org/freedesktop/NetworkManager/Devices/8 Jul 18 23:09:30 rudra NetworkManager[5485]: \u003cinfo\u003e (mon.wlan0): device state change: unmanaged -\u003e unavailable (reason 'managed') [10 20 2] Jul 18 23:09:30 rudra NetworkManager[5485]: \u003cinfo\u003e (mon.wlan0): preparing device Jul 18 23:09:30 rudra NetworkManager[5485]: \u003cinfo\u003e devices added (path: /sys/devices/pci0000:00/0000:00:1c.1/0000:04:00.0/net/mon.wlan0, iface: mon.wlan0) Jul 18 23:09:30 rudra NetworkManager[5485]: \u003cinfo\u003e device added (path: /sys/devices/pci0000:00/0000:00:1c.1/0000:04:00.0/net/mon.wlan0, iface: mon.wlan0): no ifupdown configuration found. Jul 18 23:09:33 rudra ModemManager[891]: \u003cwarn\u003e Couldn't find support for device at '/sys/devices/pci0000:00/0000:00:1c.1/0000:04:00.0': not supported by any plugin Well I couldn’t figure out much but it looks like NetworkManager has come up and after seeing interface mon.wlan0, a monitoring interface created by hostapd to monitor the AP goes mad and tries to do something with it. I’ve no clue what it is doing and don’t have enough patience to debug that. Probably some expert can give me hints on this.\nSo as a last resort I purged the NetworkManager completely from the system and settled back to good old wicd and rebooted the system. After reboot wifi card is happy and is not blocked by RF-KILL and now I can convert it AP and use it as long as I wish without any problems. Wicd is not a great tool but its good enough to get the job done and does only what is asked to it unlike the NetworkManager.\nSo in short\nNetworkManager please stop f***ing with my settings and stop acting oversmart.\n","wordCount":"550","inLanguage":"en","datePublished":"2014-07-20T00:39:00+05:30","dateModified":"2014-07-20T00:39:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/networkmanager-wifi-issue.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Stop messing with my settings Network Manager</h1><div class=post-meta><span title=2014-07-20T00:39:00+05:30>July 20, 2014</span>&nbsp;·&nbsp;<span>3 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><div class="post-content md-content"><p>I use a laptop with <span class=title-ref>Atheros</span> wifi card with <span class=title-ref>ath9k</span> driver. I use <span class=title-ref>hostapd</span> to convert my laptop wifi into AP (Access point) so I can share network with my <span class=title-ref>Nexus 7</span> and <span class=title-ref>Kindle</span>. This has been working fine for quite some time till my recent update.</p><p>After recent system update (I use Debian Sid), I couldn&rsquo;t for some reason convert my wifi into AP so my device can connect. I can&rsquo;t find anything in log nor in hostapd debug messages which is useful to trouble shoot the issue. Every time I start the laptop my wifi card will be blocked by RF-KILL and I have manually unblock (both hard and soft). The script which I use to convert my Wifi into AP is below</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl><span class=cp>#!/bin/bash
+</span></span></span><span class=line><span class=cl><span class=c1>#Initial wifi interface configuration</span>
+</span></span><span class=line><span class=cl>ifconfig <span class=s2>&#34;</span><span class=nv>$1</span><span class=s2>&#34;</span> up 192.168.2.1 netmask 255.255.255.0
+</span></span><span class=line><span class=cl>sleep <span class=m>2</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1># start dhcp</span>
+</span></span><span class=line><span class=cl>sudo systemctl restart dnsmasq.service
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>iptables --flush
+</span></span><span class=line><span class=cl>iptables --table nat --flush
+</span></span><span class=line><span class=cl>iptables --delete-chain
+</span></span><span class=line><span class=cl>iptables -t nat -A POSTROUTING -o <span class=s2>&#34;</span><span class=nv>$2</span><span class=s2>&#34;</span> -j MASQUERADE
+</span></span><span class=line><span class=cl>iptables -A FORWARD -i <span class=s2>&#34;</span><span class=nv>$1</span><span class=s2>&#34;</span> -j ACCEPT
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>sysctl -w net.ipv4.ip_forward<span class=o>=</span><span class=m>1</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=c1>#start hostapd</span>
+</span></span><span class=line><span class=cl>hostapd /etc/hostapd/hostapd.conf  <span class=p>&amp;</span>&gt; /dev/null <span class=p>&amp;</span>
+</span></span></code></pre></div><p>I tried rebooting the laptop and for some time I managed to convert my wifi into AP, I noticed at same time that Network Manager is not started once laptop is booted, yeah this also started happening after recent upgrade which I guess is the black magic of systemd. After some time I noticed wifi has went down and now I can&rsquo;t bring it up because its blocked by RF-KILL. After checking the syslog I noticed following lines.</p><pre><code>Jul 18 23:09:30 rudra kernel: [ 1754.891060] IPv6: ADDRCONF(NETDEV_CHANGE): wlan0: link becomes ready
 Jul 18 23:09:30 rudra NetworkManager[5485]: &lt;info&gt; (mon.wlan0): using nl80211 for WiFi device control
 Jul 18 23:09:30 rudra NetworkManager[5485]: &lt;info&gt; (mon.wlan0): driver supports Access Point (AP) mode
 Jul 18 23:09:30 rudra NetworkManager[5485]: &lt;info&gt; (mon.wlan0): new 802.11 WiFi device (driver: 'ath9k' ifindex: 10)
@@ -83,38 +31,11 @@ Jul 18 23:09:30 rudra NetworkManager[5485]: &lt;info&gt; (mon.wlan0): preparing 
 Jul 18 23:09:30 rudra NetworkManager[5485]: &lt;info&gt; devices added (path: /sys/devices/pci0000:00/0000:00:1c.1/0000:04:00.0/net/mon.wlan0, iface: mon.wlan0)
 Jul 18 23:09:30 rudra NetworkManager[5485]: &lt;info&gt; device added (path: /sys/devices/pci0000:00/0000:00:1c.1/0000:04:00.0/net/mon.wlan0, iface: mon.wlan0): no ifupdown configuration found.
 Jul 18 23:09:33 rudra ModemManager[891]: &lt;warn&gt;  Couldn't find support for device at '/sys/devices/pci0000:00/0000:00:1c.1/0000:04:00.0': not supported by any plugin
-</pre>
-<p>Well I couldn't figure out much but it looks like NetworkManager has
-come up and after seeing interface <cite>mon.wlan0</cite>, a monitoring interface
-created by <cite>hostapd</cite> to monitor the AP goes mad and tries to do
-something with it. I've no clue what it is doing and don't have enough
-patience to debug that. Probably some expert can give me hints on
-this.</p>
-<p>So as a last resort I purged the NetworkManager completely from the
-system and settled back to good old <cite>wicd</cite> and rebooted the
-system. After reboot wifi card is happy and is not blocked by RF-KILL
-and now I can convert it AP and use it as long as I wish without any
-problems. Wicd is not a great tool but its good enough to get the job
-done and does only what is asked to it unlike the NetworkManager.</p>
-<p>So in short</p>
-<blockquote>
-NetworkManager please stop f***ing with my settings and stop acting
-oversmart.</blockquote>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      ath9k, 
-      network-manager, 
-      wifi, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+</code></pre><p>Well I couldn&rsquo;t figure out much but it looks like NetworkManager has come up and after seeing interface <span class=title-ref>mon.wlan0</span>, a monitoring interface created by <span class=title-ref>hostapd</span> to monitor the AP goes mad and tries to do something with it. I&rsquo;ve no clue what it is doing and don&rsquo;t have enough patience to debug that. Probably some expert can give me hints on this.</p><p>So as a last resort I purged the NetworkManager completely from the system and settled back to good old <span class=title-ref>wicd</span> and rebooted the system. After reboot wifi card is happy and is not blocked by RF-KILL and now I can convert it AP and use it as long as I wish without any problems. Wicd is not a great tool but its good enough to get the job done and does only what is asked to it unlike the NetworkManager.</p><p>So in short</p><blockquote><p>NetworkManager please stop f***ing with my settings and stop acting oversmart.</p></blockquote></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/network-manager.html>Network-Manager</a></li><li><a href=https://copyninja.in/tags/ath9k.html>Ath9k</a></li><li><a href=https://copyninja.in/tags/wifi.html>Wifi</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/lvm-shrink-resize.html><span class=title>« Prev</span>
+<span>Note to Self: LVM Shrink Resize HowTo</span>
+</a><a class=next href=https://copyninja.in/blog/entry_point_wsme.rst.html><span class=title>Next »</span>
+<span>Exposing function in python module using entry_points, WSME in a Flask webapp</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

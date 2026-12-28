@@ -1,115 +1,33 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Releasing debvulns: CLI for listing Debian vulnerabilities </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="generative-ai" />
-    <meta name="tags" content="debsecan" />
-    <meta name="tags" content="cli" />
-    <meta name="tags" content="debian" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/debvulns-cli.html">Releasing debvulns: CLI for listing Debian vulnerabilities</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Jun 21, 2026
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>Following up on my previous <a class="reference external" href="https://copyninja.in/blog/debsecan-mcp-pypi.html">post</a>, I have released the
-<cite>debvulns</cite> <a class="reference external" href="https://pypi.org/project/debsecan-mcp/">CLI</a>. This utility uses
-the same parsing logic as the <cite>debsecan-mcp</cite> server but exposes the
-functionality directly via the command line.</p>
-<div class="section" id="why-a-new-cli">
-<h2>Why a new CLI?</h2>
-<p>While Debian's native <cite>debsecan</cite> utility exists, it lacks modern output formats
-like JSON and CSV, and fails to expose a significant amount of metadata
-available in the Debian Security Team's daily snapshot.</p>
-<p>Additionally, running a persistent Model Context Protocol (MCP) server
-introduces context window overhead. The manifests and tool descriptions required
-by the protocol consume tokens even when idle. For <cite>debsecan-mcp</cite>, the <a class="reference external" href="https://modelcontextprotocol.io/docs/tools/inspector#pypi-package">MCP
-Inspector utility</a> shows an
-overhead of roughly 150 tokens.</p>
-<p>By contrast, an LLM can parse a standard CLI help menu on-demand without
-permanently draining the context window. Integrating the CLI into a persistent
-agent workflow can be achieved via a skill file, allowing the LLM to leverage the
-tool without repeated discovery overhead.</p>
-</div>
-<div class="section" id="what-else-is-new">
-<h2>What else is NEW?</h2>
-<p>During testing, I observed discrepancies between the output of <cite>debsecan-mcp</cite>/<cite>debvulns</cite>
-and native <cite>debsecan</cite>. Debugging with an LLM revealed a bug in the version
-<a class="reference external" href="https://github.com/copyninja/debsecan-mcp/commit/04e9990f2d7b2d85fe04f21c4f2e22fbc9aae365">comparison logic</a>
-that caused <cite>debvulns</cite> to underreport vulnerabilities. This has been resolved.</p>
-<p>The current interface supports structured formatting and customizable data backends:</p>
-<div class="highlight"><pre><span></span>usage:<span class="w"> </span>debvulns<span class="w"> </span><span class="o">[</span>-h<span class="o">]</span><span class="w"> </span><span class="o">[</span>-s<span class="w"> </span><span class="o">{</span>critical,high,medium,low,negligible<span class="o">}]</span><span class="w"> </span><span class="o">[</span>-f<span class="w"> </span><span class="o">{</span>json,csv<span class="o">}]</span><span class="w"> </span><span class="o">[</span>--sort-by<span class="w"> </span><span class="o">{</span>package,cve<span class="o">}]</span><span class="w"> </span><span class="o">[</span>--vuln-url<span class="w"> </span>VULN_URL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--epss-url<span class="w"> </span>EPSS_URL<span class="o">]</span><span class="w"> </span><span class="o">[</span>--suite<span class="w"> </span>SUITE<span class="o">]</span>
-<span class="w">                </span><span class="o">[</span>--cache-dir<span class="w"> </span>CACHE_DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-cache<span class="o">]</span><span class="w"> </span><span class="o">[</span>-v<span class="o">]</span>
-
-debvulns<span class="w"> </span>-<span class="w"> </span>CLI<span class="w"> </span>Debian<span class="w"> </span>Vulnerabilities<span class="w"> </span>Tracker
-
-options:
-<span class="w">    </span>-h,<span class="w"> </span>--help<span class="w">            </span>show<span class="w"> </span>this<span class="w"> </span><span class="nb">help</span><span class="w"> </span>message<span class="w"> </span>and<span class="w"> </span><span class="nb">exit</span>
-<span class="w">    </span>-s,<span class="w"> </span>--severity<span class="w"> </span><span class="o">{</span>critical,high,medium,low,negligible<span class="o">}</span>
-<span class="w">                          </span>Filter<span class="w"> </span>vulnerabilities<span class="w"> </span>by<span class="w"> </span>severity
-<span class="w">    </span>-f,<span class="w"> </span>--format<span class="w"> </span><span class="o">{</span>json,csv<span class="o">}</span>
-<span class="w">                          </span>Output<span class="w"> </span>format<span class="w"> </span><span class="o">(</span>default:<span class="w"> </span>json<span class="o">)</span>
-<span class="w">    </span>-sort-by<span class="w"> </span><span class="o">{</span>package,cve<span class="o">}</span>
-<span class="w">                          </span>Sort<span class="w"> </span>vulnerabilities<span class="w"> </span>by<span class="w"> </span><span class="s1">&#39;package&#39;</span><span class="w"> </span>or<span class="w"> </span><span class="s1">&#39;cve&#39;</span>
-<span class="w">    </span>--vuln-url<span class="w"> </span>VULN_URL<span class="w">   </span>Custom<span class="w"> </span>URL<span class="w"> </span>or<span class="w"> </span><span class="nb">local</span><span class="w"> </span>path<span class="w"> </span><span class="k">for</span><span class="w"> </span>Debian<span class="w"> </span>Security<span class="w"> </span>Tracker<span class="w"> </span>data
-<span class="w">    </span>--epss-url<span class="w"> </span>EPSS_URL<span class="w">   </span>Custom<span class="w"> </span>URL<span class="w"> </span>or<span class="w"> </span><span class="nb">local</span><span class="w"> </span>path<span class="w"> </span><span class="k">for</span><span class="w"> </span>EPSS<span class="w"> </span>scores<span class="w"> </span>data
-<span class="w">    </span>--suite<span class="w"> </span>SUITE<span class="w">         </span>Debian<span class="w"> </span>suite<span class="w"> </span>name<span class="w"> </span><span class="o">(</span>e.g.<span class="w"> </span>bookworm,<span class="w"> </span>sid<span class="o">)</span>.<span class="w"> </span>Auto-detected<span class="w"> </span>by<span class="w"> </span>default.
-<span class="w">    </span>--cache-dir<span class="w"> </span>CACHE_DIR
-<span class="w">                          </span>Directory<span class="w"> </span>to<span class="w"> </span>cache<span class="w"> </span>fetched<span class="w"> </span>and<span class="w"> </span>parsed<span class="w"> </span>data<span class="w"> </span><span class="o">(</span>default:<span class="w"> </span>/var/cache/debvulns<span class="o">)</span>
-<span class="w">    </span>--no-cache<span class="w">            </span>Do<span class="w"> </span>not<span class="w"> </span>use<span class="w"> </span>cached<span class="w"> </span>data,<span class="w"> </span>force<span class="w"> </span>downloading<span class="w"> </span>and<span class="w"> </span>parsing
-<span class="w">    </span>-v,<span class="w"> </span>--verbose<span class="w">         </span>Enable<span class="w"> </span>verbose<span class="w"> </span>debug<span class="w"> </span>logging<span class="w"> </span><span class="o">(</span>sent<span class="w"> </span>to<span class="w"> </span>stderr<span class="o">)</span>
-</pre></div>
-<p>By allowing users to override data sources with local snapshots of the Debian
-Security Tracker and EPSS feeds, <cite>debvulns</cite> can run natively in airgapped
-environments.</p>
-</div>
-<div class="section" id="what-next">
-<h2>What Next?</h2>
-<p>The next step is building a Prometheus exporter for this vulnerability data to
-streamline scanning and monitoring across data center infrastructure. Stay tuned.</p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      cli, 
-      debian, 
-      debsecan, 
-      generative-ai, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Releasing debvulns: CLI for listing Debian vulnerabilities | Random Ramblings</title><meta name=description content="Announcing the release of debvulns CLI, a standalone utility built on the debsecan-mcp core logic."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/debvulns-cli.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/debvulns-cli.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/debvulns-cli.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Releasing debvulns: CLI for listing Debian vulnerabilities"><meta property="og:description" content="Announcing the release of debvulns CLI, a standalone utility built on the debsecan-mcp core logic."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2026-06-21T17:36:00+05:30"><meta property="article:modified_time" content="2026-06-21T17:36:00+05:30"><meta property="article:tag" content="Generative-Ai"><meta property="article:tag" content="Debsecan"><meta property="article:tag" content="Cli"><meta property="article:tag" content="Debian"><meta name=twitter:card content="summary"><meta name=twitter:title content="Releasing debvulns: CLI for listing Debian vulnerabilities"><meta name=twitter:description content="Announcing the release of debvulns CLI, a standalone utility built on the debsecan-mcp core logic."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Releasing debvulns: CLI for listing Debian vulnerabilities","item":"https://copyninja.in/blog/debvulns-cli.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Releasing debvulns: CLI for listing Debian vulnerabilities","name":"Releasing debvulns: CLI for listing Debian vulnerabilities","description":"Announcing the release of debvulns CLI, a standalone utility built on the debsecan-mcp core logic.","keywords":["generative-ai","debsecan","cli","debian"],"articleBody":"Following up on my previous post, I have released the debvulns CLI. This utility uses the same parsing logic as the debsecan-mcp server but exposes the functionality directly via the command line.\nWhy a new CLI? While Debian’s native debsecan utility exists, it lacks modern output formats like JSON and CSV, and fails to expose a significant amount of metadata available in the Debian Security Team’s daily snapshot.\nAdditionally, running a persistent Model Context Protocol (MCP) server introduces context window overhead. The manifests and tool descriptions required by the protocol consume tokens even when idle. For debsecan-mcp, the MCP Inspector utility shows an overhead of roughly 150 tokens.\nBy contrast, an LLM can parse a standard CLI help menu on-demand without permanently draining the context window. Integrating the CLI into a persistent agent workflow can be achieved via a skill file, allowing the LLM to leverage the tool without repeated discovery overhead.\nWhat else is NEW? During testing, I observed discrepancies between the output of debsecan-mcp/debvulns and native debsecan. Debugging with an LLM revealed a bug in the version comparison logic that caused debvulns to underreport vulnerabilities. This has been resolved.\nThe current interface supports structured formatting and customizable data backends:\nusage: debvulns [-h] [-s {critical,high,medium,low,negligible}] [-f {json,csv}] [--sort-by {package,cve}] [--vuln-url VULN_URL] [--epss-url EPSS_URL] [--suite SUITE] [--cache-dir CACHE_DIR] [--no-cache] [-v] debvulns - CLI Debian Vulnerabilities Tracker options: -h, --help show this help message and exit -s, --severity {critical,high,medium,low,negligible} Filter vulnerabilities by severity -f, --format {json,csv} Output format (default: json) -sort-by {package,cve} Sort vulnerabilities by 'package' or 'cve' --vuln-url VULN_URL Custom URL or local path for Debian Security Tracker data --epss-url EPSS_URL Custom URL or local path for EPSS scores data --suite SUITE Debian suite name (e.g. bookworm, sid). Auto-detected by default. --cache-dir CACHE_DIR Directory to cache fetched and parsed data (default: /var/cache/debvulns) --no-cache Do not use cached data, force downloading and parsing -v, --verbose Enable verbose debug logging (sent to stderr) By allowing users to override data sources with local snapshots of the Debian Security Tracker and EPSS feeds, debvulns can run natively in airgapped environments.\nWhat Next? The next step is building a Prometheus exporter for this vulnerability data to streamline scanning and monitoring across data center infrastructure. Stay tuned.\n","wordCount":"371","inLanguage":"en","datePublished":"2026-06-21T17:36:00+05:30","dateModified":"2026-06-21T17:36:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/debvulns-cli.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Releasing debvulns: CLI for listing Debian vulnerabilities</h1><div class=post-meta><span title=2026-06-21T17:36:00+05:30>June 21, 2026</span>&nbsp;·&nbsp;<span>2 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#why-a-new-cli aria-label="Why a new CLI?">Why a new CLI?</a></li><li><a href=#what-else-is-new aria-label="What else is NEW?">What else is NEW?</a></li><li><a href=#what-next aria-label="What Next?">What Next?</a></li></ul></div></details><div class="post-content md-content"><p>Following up on my previous <a href=https://copyninja.in/blog/debsecan-mcp-pypi.html>post</a>, I have released the <span class=title-ref>debvulns</span> <a href=https://pypi.org/project/debsecan-mcp/>CLI</a>. This utility uses the same parsing logic as the <span class=title-ref>debsecan-mcp</span> server but exposes the functionality directly via the command line.</p><h1 id=why-a-new-cli>Why a new CLI?<a hidden class=anchor aria-hidden=true href=#why-a-new-cli>#</a></h1><p>While Debian&rsquo;s native <span class=title-ref>debsecan</span> utility exists, it lacks modern output formats like JSON and CSV, and fails to expose a significant amount of metadata available in the Debian Security Team&rsquo;s daily snapshot.</p><p>Additionally, running a persistent Model Context Protocol (MCP) server introduces context window overhead. The manifests and tool descriptions required by the protocol consume tokens even when idle. For <span class=title-ref>debsecan-mcp</span>, the <a href=https://modelcontextprotocol.io/docs/tools/inspector#pypi-package>MCP Inspector utility</a> shows an overhead of roughly 150 tokens.</p><p>By contrast, an LLM can parse a standard CLI help menu on-demand without permanently draining the context window. Integrating the CLI into a persistent agent workflow can be achieved via a skill file, allowing the LLM to leverage the tool without repeated discovery overhead.</p><h1 id=what-else-is-new>What else is NEW?<a hidden class=anchor aria-hidden=true href=#what-else-is-new>#</a></h1><p>During testing, I observed discrepancies between the output of <span class=title-ref>debsecan-mcp</span>/<span class=title-ref>debvulns</span> and native <span class=title-ref>debsecan</span>. Debugging with an LLM revealed a bug in the version <a href=https://github.com/copyninja/debsecan-mcp/commit/04e9990f2d7b2d85fe04f21c4f2e22fbc9aae365>comparison logic</a> that caused <span class=title-ref>debvulns</span> to underreport vulnerabilities. This has been resolved.</p><p>The current interface supports structured formatting and customizable data backends:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>usage: debvulns <span class=o>[</span>-h<span class=o>]</span> <span class=o>[</span>-s <span class=o>{</span>critical,high,medium,low,negligible<span class=o>}]</span> <span class=o>[</span>-f <span class=o>{</span>json,csv<span class=o>}]</span> <span class=o>[</span>--sort-by <span class=o>{</span>package,cve<span class=o>}]</span> <span class=o>[</span>--vuln-url VULN_URL<span class=o>]</span> <span class=o>[</span>--epss-url EPSS_URL<span class=o>]</span> <span class=o>[</span>--suite SUITE<span class=o>]</span>
+</span></span><span class=line><span class=cl>                <span class=o>[</span>--cache-dir CACHE_DIR<span class=o>]</span> <span class=o>[</span>--no-cache<span class=o>]</span> <span class=o>[</span>-v<span class=o>]</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>debvulns - CLI Debian Vulnerabilities Tracker
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>options:
+</span></span><span class=line><span class=cl>    -h, --help            show this <span class=nb>help</span> message and <span class=nb>exit</span>
+</span></span><span class=line><span class=cl>    -s, --severity <span class=o>{</span>critical,high,medium,low,negligible<span class=o>}</span>
+</span></span><span class=line><span class=cl>                          Filter vulnerabilities by severity
+</span></span><span class=line><span class=cl>    -f, --format <span class=o>{</span>json,csv<span class=o>}</span>
+</span></span><span class=line><span class=cl>                          Output format <span class=o>(</span>default: json<span class=o>)</span>
+</span></span><span class=line><span class=cl>    -sort-by <span class=o>{</span>package,cve<span class=o>}</span>
+</span></span><span class=line><span class=cl>                          Sort vulnerabilities by <span class=s1>&#39;package&#39;</span> or <span class=s1>&#39;cve&#39;</span>
+</span></span><span class=line><span class=cl>    --vuln-url VULN_URL   Custom URL or <span class=nb>local</span> path <span class=k>for</span> Debian Security Tracker data
+</span></span><span class=line><span class=cl>    --epss-url EPSS_URL   Custom URL or <span class=nb>local</span> path <span class=k>for</span> EPSS scores data
+</span></span><span class=line><span class=cl>    --suite SUITE         Debian suite name <span class=o>(</span>e.g. bookworm, sid<span class=o>)</span>. Auto-detected by default.
+</span></span><span class=line><span class=cl>    --cache-dir CACHE_DIR
+</span></span><span class=line><span class=cl>                          Directory to cache fetched and parsed data <span class=o>(</span>default: /var/cache/debvulns<span class=o>)</span>
+</span></span><span class=line><span class=cl>    --no-cache            Do not use cached data, force downloading and parsing
+</span></span><span class=line><span class=cl>    -v, --verbose         Enable verbose debug logging <span class=o>(</span>sent to stderr<span class=o>)</span>
+</span></span></code></pre></div><p>By allowing users to override data sources with local snapshots of the Debian Security Tracker and EPSS feeds, <span class=title-ref>debvulns</span> can run natively in airgapped environments.</p><h1 id=what-next>What Next?<a hidden class=anchor aria-hidden=true href=#what-next>#</a></h1><p>The next step is building a Prometheus exporter for this vulnerability data to streamline scanning and monitoring across data center infrastructure. Stay tuned.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/generative-ai.html>Generative-Ai</a></li><li><a href=https://copyninja.in/tags/debsecan.html>Debsecan</a></li><li><a href=https://copyninja.in/tags/cli.html>Cli</a></li><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/debvulns-exporter.html><span class=title>« Prev</span>
+<span>Releasing debvulns-exporter: Prometheus exporter for Debian System Vulnerabilities</span>
+</a><a class=next href=https://copyninja.in/blog/debsecan-mcp-pypi.html><span class=title>Next »</span>
+<span>debsecan-mcp v0.1.2 released to PyPI</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

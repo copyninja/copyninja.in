@@ -1,312 +1,43 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> SPAKE2 In Golang: Elliptic Curves Primer </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="go" />
-    <meta name="tags" content="golang" />
-    <meta name="tags" content="spake2" />
-    <meta name="tags" content="cryptography" />
-    <meta name="tags" content="ecc" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/golang_spake2_2.html">SPAKE2 In Golang: Elliptic Curves Primer</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Jul 28, 2018
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <!--  -->
-<blockquote>
-TLDR; this post is going to be too long and mostly theoretical. If you are
-wondering about where is Go in all these posts, please wait for few more
-posts before I can write about the actual implementation.</blockquote>
-<p>In my <a class="reference external" href="https://copyninja.info/blog/golang_spake2_1.html">previous post</a> I
-talked about starting of my new adventure to write a cryptographic library and
-how I tried to brute force to solve problem without knowing basics. In this post
-I'll talk about my learning of <em>Elliptic Curves and their Groups</em>. This post is
-just my notes and I'm not trying to explain all basics or mathematics behind the
-Elliptic curves.</p>
-<p>Ramakrishnan gave me a good article to start with Elliptic curves. Its a series of
-posts by <em>Andrea Corbellini</em>, which starts with <a class="reference external" href="http://andrea.corbellini.name/2015/05/17/elliptic-curve-cryptography-a-gentle-introduction/">Elliptic Curve Cryptography: A
-Gentle Introduction</a>.
-These posts gave me a great deal of understanding about elliptic curves and how
-elliptic curve cryptography works, and why its faster. If you want to learn
-about elliptic curve I highly recommend you to go through the series.</p>
-<div class="section" id="elliptic-curves">
-<h2>Elliptic Curves</h2>
-<p>Elliptic curves are set of points described by equation</p>
-<div class="math">
-\begin{equation*}
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>SPAKE2 In Golang: Elliptic Curves Primer | Random Ramblings</title><meta name=description content="Second post in series SPAKE2 in Golang, my notes on Elliptic curves and groups"><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/golang_spake2_2.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/golang_spake2_2.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css crossorigin=anonymous><script defer src=https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js crossorigin=anonymous></script><script defer src=https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js crossorigin=anonymous onload='renderMathInElement(document.body,{delimiters:[{left:"$$",right:"$$",display:!0},{left:"\\[",right:"\\]",display:!0},{left:"$",right:"$",display:!1},{left:"\\(",right:"\\)",display:!1}]})'></script><meta property="og:url" content="https://copyninja.in/blog/golang_spake2_2.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="SPAKE2 In Golang: Elliptic Curves Primer"><meta property="og:description" content="Second post in series SPAKE2 in Golang, my notes on Elliptic curves and groups"><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2018-07-28T13:22:00+05:30"><meta property="article:modified_time" content="2018-07-28T13:22:00+05:30"><meta property="article:tag" content="Go"><meta property="article:tag" content="Golang"><meta property="article:tag" content="Spake2"><meta property="article:tag" content="Cryptography"><meta property="article:tag" content="Ecc"><meta name=twitter:card content="summary"><meta name=twitter:title content="SPAKE2 In Golang: Elliptic Curves Primer"><meta name=twitter:description content="Second post in series SPAKE2 in Golang, my notes on Elliptic curves and groups"><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"SPAKE2 In Golang: Elliptic Curves Primer","item":"https://copyninja.in/blog/golang_spake2_2.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"SPAKE2 In Golang: Elliptic Curves Primer","name":"SPAKE2 In Golang: Elliptic Curves Primer","description":"Second post in series SPAKE2 in Golang, my notes on Elliptic curves and groups","keywords":["go","golang","spake2","cryptography","ecc"],"articleBody":" TLDR; this post is going to be too long and mostly theoretical. If you are wondering about where is Go in all these posts, please wait for few more posts before I can write about the actual implementation.\nIn my previous post I talked about starting of my new adventure to write a cryptographic library and how I tried to brute force to solve problem without knowing basics. In this post I’ll talk about my learning of Elliptic Curves and their Groups. This post is just my notes and I’m not trying to explain all basics or mathematics behind the Elliptic curves.\nRamakrishnan gave me a good article to start with Elliptic curves. Its a series of posts by Andrea Corbellini, which starts with Elliptic Curve Cryptography: A Gentle Introduction. These posts gave me a great deal of understanding about elliptic curves and how elliptic curve cryptography works, and why its faster. If you want to learn about elliptic curve I highly recommend you to go through the series.\nElliptic Curves Elliptic curves are set of points described by equation\n$$ y^2 = x^3 + ax + b $$ where a and b are the coefficients which needs to satisfy $4a^3 + 27b^2 \\neq 0$. This form of equation is called Weirstrass normal form of elliptic curves.\nAlong with normal point there is also point on curve which is considered ideal point and is point at infinity; it is denoted by symbol 0. So considering point at infinity we can define elliptic curve as\n$$ \\{(x,y) \\in \\mathbb R ^2 | y^2 = x^3 + ax + b, 4a^3 + 27b^2 \\neq 0 \\} \\cup \\{0\\} $$ Groups Before going to Elliptic curve groups we need to know what are groups. I now remembered my academics where I had studied about groups and number theory in general. That time never knew where exactly it was useful. And I should really say learning something without knowing its application is really difficult. Moving on to the groups,\nA group in mathematics is basically a set for which there is a binary operation which is called as “addition” and idicated with + symbol. In order for set $\\mathbb G$ the binary operation must be defined so that it has following properties.\nclosure: if a and b are members of of $\\mathbb G$ then $a + b$ is also member of $\\mathbb G$. associativity: $(a + b) + c = a + (b + c);$ there exists an identity element 0 such that $a + 0 = 0 + a = a;$ Every element has a inverse, that is for every a there exists b such that $a + b = 0$ For a group to be Abelian there is a 5th rule.\ncommutativity: $a + b = b + a$ If a group satisfies we get some additional property such that unique identity element and unique inverse element which is either directly or indirectly very important.\nElliptic Curve Groups Similar to number groups we defined above, its possible to have group over elliptic curves. Following are the property or rule for a Elliptic curve groups.\nElements of the groups are point on elliptic curve; the identity element is the point at infinity; yes the one we described above while defining elliptic curves. the inverse of a point $\\mathrm R$ is the one symmetric on x-axis. i.e. if point is $(x,y)$ then inverse of the point is $(x, -y)$ adition is given by the rules: given three aligned, non-zero points, $\\mathrm P,Q$ and $\\mathrm R$ their sum is $P + Q + R = 0$. This means the line through the 3 point passes through the point at infinity. For addition we want 3 points to be aligned and does not require any specific order which means $P + (Q + R) = Q + (P + R) = R + (P + Q) = ... = 0$ that is our + operator is both associative and commutative By point 5 we conclude that Elliptic curve groups are Abelian.\nAlgebraic Addition Since we know $P + Q + R = 0$ we can say $P + Q = -R$. This means we draw a line on elliptic curve which passes through point P and Q it intersects the curve at 3rd point R. Inverse of point R is -R and is the result of addition of 2 points P and Q. This is easy geometrically but for computers, we need to represent this with algebraic notation. This is where the slope of line comes to picture, another academic topic which I learnt without actually knowing its real world application.\nSo considering point P as $(x_P,y_P)$ and Q as $(x_Q, y_Q)$ we can calculate slope of line going from P to Q as follows\n$$ m = \\frac{y_P - y_Q}{x_P - x_Q} $$ And in a special case where $P = Q$ formula is slightly different\n$$ m = \\frac{3x_P^2 + a}{2y_P} $$ Intersection of this line with curve is point R $(x_R,y_R)$ and point $x_R$ and $y_R$ are calculated using following formula.\n$$ x_R = m^2 - x_P - x_Q $$ $$ \\begin{aligned} y_R = \\begin{cases} y_P + m(x_R - x_P), \u0026 \\text{or} \\\\ y_Q + m(x_R - x_Q) \\end{cases} \\end{aligned} $$ I’ve not mentioned about special cases of elliptic curve additions which is explained in Andrea Corbellini blog. Please refer for more mathematical oriented explanation.\nScalar Multiplication One more important operation we do with elliptic curve group is scalar multiplication. It allows you to calculate $nP$ where n is a natural number. Scalar multiplication can be implemented using addition as follows.\n$$ nP = \\underbrace{P + P + \\cdots + P}_{n\\ \\text{times}} $$ This property is what makes elliptic curves attractive and faster than the normal integer groups where scalar multiplication is actually exponentiation operation.\nIf we see scalar multiplication formula above, we see that it requires n addition, which can be $O(n)$ operation or, if we consider n as k bit integer then algorithm will be $`O(2^k)`which looks highly inefficient when `n`$ is large prime number.\nBut there is another algorithm which is much faster for this purpose, its called double and add you can find wikipedia article on it. First I did not understand this, but after a while of struggling, and trying to implement it myself it became pretty clear. It works with first taking binary representation of n $n = n_0 + 2n_1 + 2^2_n2 + ...+2^kn_k$ where $[n_0..n_k] \\in \\{0,1\\}$. Below is pseudo code for the recursive version of algorithm.\ndef scalarmult(P, n): if n == 1: return P # identity element if n \u0026 1: # n is odd we add point return point_add(P, scalarmult(P, n - 1) else: return scalarmult(point_double(P), n \u003e\u003e 1) # we double point and multiply by n/2 Let’s consider an example to understand what is this algorithm doing. Lets say we want to caculate 21P. First thing is we denote 21 as binary string 10101 now skipping all those 0’s and consider only the 1’s, so we will have $2^4 + 2^2 + 2^0$. Now if we multiply P to this representation. So this algorithm calculates 21P as $16P + 4P + P$.\nIf we consider doubling and adding as constant operations i.e. $O(1)$ then this algorithm will be $O(\\log n)$ (in above 21 can be calculated in 3 operations which is $\\log 21$) which is much better than earlier $O(n)$ algorithm.\nGiven n and P we can easily cacluate $Q = nP$ but given Q and P there is no easy way to find n especially when numbers are big. This is the “hard” problem or the discrete logarithm problem which makes cryptography work.\nConclusion So I learned now about Elliptic curves, its group and operations like scalar multiplication and addition. But this is not directly useful, we need to learn about Finite Fields and Elliptic Curve over Finite Field and many more concepts before we can go to actual implementation!. I thought of writing finite field as part of this post, but then I’ve already written a lot and there is no point in expanding this post more. So finite fields, cyclic groups will be part of next post.\nAs a closing note, if you are wondering why there is no mention of anything about Go, you need to wait a bit more for my actual implementation notes in Golang. I would like to write down entire learning process rather than directly jumping to implementation. So please bare with me :-).\n","wordCount":"1421","inLanguage":"en","datePublished":"2018-07-28T13:22:00+05:30","dateModified":"2018-07-28T13:22:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/golang_spake2_2.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">SPAKE2 In Golang: Elliptic Curves Primer</h1><div class=post-meta><span title=2018-07-28T13:22:00+05:30>July 28, 2018</span>&nbsp;·&nbsp;<span>7 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#elliptic-curves aria-label="Elliptic Curves">Elliptic Curves</a></li><li><a href=#groups aria-label=Groups>Groups</a><ul><li><a href=#elliptic-curve-groups aria-label="Elliptic Curve Groups">Elliptic Curve Groups</a></li><li><a href=#algebraic-addition aria-label="Algebraic Addition">Algebraic Addition</a></li><li><a href=#scalar-multiplication aria-label="Scalar Multiplication">Scalar Multiplication</a></li></ul></li><li><a href=#conclusion aria-label=Conclusion>Conclusion</a></li></ul></div></details><div class="post-content md-content"><blockquote><p>TLDR; this post is going to be too long and mostly theoretical. If you are wondering about where is Go in all these posts, please wait for few more posts before I can write about the actual implementation.</p></blockquote><p>In my <a href=https://copyninja.info/blog/golang_spake2_1.html>previous post</a> I talked about starting of my new adventure to write a cryptographic library and how I tried to brute force to solve problem without knowing basics. In this post I&rsquo;ll talk about my learning of <em>Elliptic Curves and their Groups</em>. This post is just my notes and I&rsquo;m not trying to explain all basics or mathematics behind the Elliptic curves.</p><p>Ramakrishnan gave me a good article to start with Elliptic curves. Its a series of posts by <em>Andrea Corbellini</em>, which starts with <a href=http://andrea.corbellini.name/2015/05/17/elliptic-curve-cryptography-a-gentle-introduction/>Elliptic Curve Cryptography: A Gentle Introduction</a>. These posts gave me a great deal of understanding about elliptic curves and how elliptic curve cryptography works, and why its faster. If you want to learn about elliptic curve I highly recommend you to go through the series.</p><h1 id=elliptic-curves>Elliptic Curves<a hidden class=anchor aria-hidden=true href=#elliptic-curves>#</a></h1><p>Elliptic curves are set of points described by equation</p>$$
 y^2 = x^3 + ax + b
-\end{equation*}
-</div>
-<p>where <cite>a</cite> and <cite>b</cite> are the coefficients which needs to satisfy <span class="math">\(4a^3 + 27b^2
-\neq 0\)</span>. This form of equation is called <em>Weirstrass normal form of elliptic
-curves</em>.</p>
-<p>Along with normal point there is also point on curve which is considered ideal
-point and is <em>point at infinity</em>; it is denoted by symbol 0. So considering
-point at infinity we can define elliptic curve as</p>
-<div class="math">
-\begin{equation*}
-\{(x,y) \in \mathbb R ^2 | y^2 = x^3 + ax + b, 4a^3 + 27b^2 \neq 0 \} \cup  \{0\}
-\end{equation*}
-</div>
-</div>
-<div class="section" id="groups">
-<h2>Groups</h2>
-<p>Before going to Elliptic curve groups we need to know what are groups. I now
-remembered my academics where I had studied about groups and number theory in
-general. That time never knew where exactly it was useful. And I should really
-say learning something without knowing its application is really difficult.
-Moving on to the groups,</p>
-<p>A group in mathematics is basically a set for which there is a binary operation
-which is called as <em>&quot;addition&quot;</em> and idicated with + symbol. In order for set
-<span class="math">\(\mathbb G\)</span> the binary operation must be defined so that it has following
-properties.</p>
-<ol class="arabic simple">
-<li><strong>closure</strong>: if <cite>a</cite> and <cite>b</cite> are members of of <span class="math">\(\mathbb G\)</span> then
-<span class="math">\(a + b\)</span> is also member of <span class="math">\(\mathbb G\)</span>.</li>
-<li><strong>associativity</strong>: <span class="math">\((a + b) + c = a + (b + c);\)</span></li>
-<li>there exists an <strong>identity element</strong> 0 such that <span class="math">\(a + 0 = 0 + a = a;\)</span></li>
-<li>Every element has a inverse, that is for every <cite>a</cite> there exists <cite>b</cite> such that
-<span class="math">\(a + b = 0\)</span></li>
-</ol>
-<p>For a group to be Abelian there is a 5th rule.</p>
-<ol class="arabic simple" start="5">
-<li><strong>commutativity</strong>: <span class="math">\(a + b = b + a\)</span></li>
-</ol>
-<p>If a group satisfies we get some additional property such that <strong>unique identity
-element</strong> and <strong>unique inverse element</strong> which is either directly or indirectly
-very important.</p>
-<div class="section" id="elliptic-curve-groups">
-<h3>Elliptic Curve Groups</h3>
-<p>Similar to number groups we defined above, its possible to have group over
-elliptic curves. Following are the property or rule for a Elliptic curve groups.</p>
-<ol class="arabic simple">
-<li>Elements of the groups are point on elliptic curve;</li>
-<li>the <strong>identity element</strong> is the point at infinity; yes the one we described
-above while defining elliptic curves.</li>
-<li>the <strong>inverse</strong> of a point <span class="math">\(\mathrm R\)</span> is the one symmetric on
-<cite>x-axis</cite>. i.e. if point is <span class="math">\((x,y)\)</span> then inverse of the point is
-<span class="math">\((x, -y)\)</span></li>
-<li><strong>adition</strong> is given by the rules: <strong>given three aligned, non-zero points,</strong>
-<span class="math">\(\mathrm P,Q\)</span> <strong>and</strong> <span class="math">\(\mathrm R\)</span> <strong>their sum is</strong>
-<span class="math">\(P + Q + R = 0\)</span>.
-This means the line through the 3 point passes through the point at infinity.</li>
-<li>For addition we want 3 points to be aligned and does not require any specific
-order which means
-<span class="math">\(P + (Q + R) = Q + (P + R) = R + (P + Q) = ... = 0\)</span> that is <strong>our +
-operator is both associative and commutative</strong></li>
-</ol>
-<p>By point 5 we conclude that Elliptic curve groups are <em>Abelian</em>.</p>
-</div>
-<div class="section" id="algebraic-addition">
-<h3>Algebraic Addition</h3>
-<p>Since we know <span class="math">\(P + Q + R = 0\)</span> we can say <span class="math">\(P + Q = -R\)</span>. This means we
-draw a line on elliptic curve which passes through point <cite>P</cite> and <cite>Q</cite> it
-intersects the curve at 3rd point <cite>R</cite>. Inverse of point <cite>R</cite> is <cite>-R</cite> and is the
-result of addition of 2 points <cite>P</cite> and <cite>Q</cite>.  This is easy geometrically but for
-computers, we need to represent this with algebraic notation. This is where the
-<em>slope of line</em> comes to picture, another academic topic which I learnt without
-actually knowing its real world application.</p>
-<p>So considering point <cite>P</cite> as <span class="math">\((x_P,y_P)\)</span> and <cite>Q</cite> as <span class="math">\((x_Q, y_Q)\)</span> we
-can calculate slope of line going from <cite>P</cite> to <cite>Q</cite> as follows</p>
-<div class="math">
-\begin{equation*}
+$$<p>where <span class=title-ref>a</span> and <span class=title-ref>b</span> are the coefficients which needs to satisfy $4a^3 + 27b^2
+\neq 0$. This form of equation is called <em>Weirstrass normal form of elliptic curves</em>.</p><p>Along with normal point there is also point on curve which is considered ideal point and is <em>point at infinity</em>; it is denoted by symbol 0. So considering point at infinity we can define elliptic curve as</p>$$
+\{(x,y) \in \mathbb R ^2 | y^2 = x^3 + ax + b, 4a^3 + 27b^2 \neq 0 \} \cup \{0\}
+$$<h1 id=groups>Groups<a hidden class=anchor aria-hidden=true href=#groups>#</a></h1><p>Before going to Elliptic curve groups we need to know what are groups. I now remembered my academics where I had studied about groups and number theory in general. That time never knew where exactly it was useful. And I should really say learning something without knowing its application is really difficult. Moving on to the groups,</p><p>A group in mathematics is basically a set for which there is a binary operation which is called as <em>&ldquo;addition&rdquo;</em> and idicated with + symbol. In order for set $\mathbb G$ the binary operation must be defined so that it has following properties.</p><ol><li><strong>closure</strong>: if <span class=title-ref>a</span> and <span class=title-ref>b</span> are members of of $\mathbb G$ then $a + b$ is also member of $\mathbb G$.</li><li><strong>associativity</strong>: $(a + b) + c = a + (b + c);$</li><li>there exists an <strong>identity element</strong> 0 such that $a + 0 = 0 + a = a;$</li><li>Every element has a inverse, that is for every <span class=title-ref>a</span> there exists <span class=title-ref>b</span> such that $a + b = 0$</li></ol><p>For a group to be Abelian there is a 5th rule.</p><ol start=5><li><strong>commutativity</strong>: $a + b = b + a$</li></ol><p>If a group satisfies we get some additional property such that <strong>unique identity element</strong> and <strong>unique inverse element</strong> which is either directly or indirectly very important.</p><h2 id=elliptic-curve-groups>Elliptic Curve Groups<a hidden class=anchor aria-hidden=true href=#elliptic-curve-groups>#</a></h2><p>Similar to number groups we defined above, its possible to have group over elliptic curves. Following are the property or rule for a Elliptic curve groups.</p><ol><li>Elements of the groups are point on elliptic curve;</li><li>the <strong>identity element</strong> is the point at infinity; yes the one we described above while defining elliptic curves.</li><li>the <strong>inverse</strong> of a point $\mathrm R$ is the one symmetric on <span class=title-ref>x-axis</span>. i.e. if point is $(x,y)$ then inverse of the point is $(x, -y)$</li><li><strong>adition</strong> is given by the rules: <strong>given three aligned, non-zero points,</strong> $\mathrm P,Q$ <strong>and</strong> $\mathrm R$ <strong>their sum is</strong> $P + Q + R = 0$. This means the line through the 3 point passes through the point at infinity.</li><li>For addition we want 3 points to be aligned and does not require any specific order which means $P + (Q + R) = Q + (P + R) = R + (P + Q) = ... = 0$ that is <strong>our + operator is both associative and commutative</strong></li></ol><p>By point 5 we conclude that Elliptic curve groups are <em>Abelian</em>.</p><h2 id=algebraic-addition>Algebraic Addition<a hidden class=anchor aria-hidden=true href=#algebraic-addition>#</a></h2><p>Since we know $P + Q + R = 0$ we can say $P + Q = -R$. This means we draw a line on elliptic curve which passes through point <span class=title-ref>P</span> and <span class=title-ref>Q</span> it intersects the curve at 3rd point <span class=title-ref>R</span>. Inverse of point <span class=title-ref>R</span> is <span class=title-ref>-R</span> and is the result of addition of 2 points <span class=title-ref>P</span> and <span class=title-ref>Q</span>. This is easy geometrically but for computers, we need to represent this with algebraic notation. This is where the <em>slope of line</em> comes to picture, another academic topic which I learnt without actually knowing its real world application.</p><p>So considering point <span class=title-ref>P</span> as $(x_P,y_P)$ and <span class=title-ref>Q</span> as $(x_Q, y_Q)$ we can calculate slope of line going from <span class=title-ref>P</span> to <span class=title-ref>Q</span> as follows</p>$$
 m = \frac{y_P - y_Q}{x_P - x_Q}
-\end{equation*}
-</div>
-<p>And in a special case where <span class="math">\(P = Q\)</span> formula is slightly different</p>
-<div class="math">
-\begin{equation*}
+$$<p>And in a special case where $P = Q$ formula is slightly different</p>$$
 m = \frac{3x_P^2 + a}{2y_P}
-\end{equation*}
-</div>
-<p>Intersection of this line with curve is point <cite>R</cite> <span class="math">\((x_R,y_R)\)</span> and point
-<span class="math">\(x_R\)</span> and <span class="math">\(y_R\)</span> are calculated using following formula.</p>
-<div class="math">
-\begin{equation*}
+$$<p>Intersection of this line with curve is point <span class=title-ref>R</span> $(x_R,y_R)$ and point $x_R$ and $y_R$ are calculated using following formula.</p>$$
 x_R = m^2 - x_P - x_Q
-\end{equation*}
-</div>
-<div class="math">
-\begin{equation*}
+$$<p></p>$$
+\begin{aligned}
 y_R =
 \begin{cases}
-y_P + m(x_R - x_P), &amp; \text{or} \\
+y_P + m(x_R - x_P), & \text{or} \\
 y_Q + m(x_R - x_Q)
 \end{cases}
-\end{equation*}
-</div>
-<p>I've not mentioned about special cases of elliptic curve additions which is
-explained in <a class="reference external" href="http://andrea.corbellini.name/2015/05/17/elliptic-curve-cryptography-a-gentle-introduction/">Andrea Corbellini</a>
-blog. Please refer for more mathematical oriented explanation.</p>
-</div>
-<div class="section" id="scalar-multiplication">
-<h3>Scalar Multiplication</h3>
-<p>One more important operation we do with elliptic curve group is scalar
-multiplication. It allows you to calculate <span class="math">\(nP\)</span> where <cite>n</cite> is a natural
-number. Scalar multiplication can be implemented using addition as follows.</p>
-<div class="math">
-\begin{equation*}
+\end{aligned}
+$$<p>I&rsquo;ve not mentioned about special cases of elliptic curve additions which is explained in <a href=http://andrea.corbellini.name/2015/05/17/elliptic-curve-cryptography-a-gentle-introduction/>Andrea Corbellini</a> blog. Please refer for more mathematical oriented explanation.</p><h2 id=scalar-multiplication>Scalar Multiplication<a hidden class=anchor aria-hidden=true href=#scalar-multiplication>#</a></h2><p>One more important operation we do with elliptic curve group is scalar multiplication. It allows you to calculate $nP$ where <span class=title-ref>n</span> is a natural number. Scalar multiplication can be implemented using addition as follows.</p>$$
 nP = \underbrace{P + P + \cdots + P}_{n\ \text{times}}
-\end{equation*}
-</div>
-<p>This property is what makes elliptic curves attractive and faster than the
-normal integer groups where scalar multiplication is actually exponentiation
-operation.</p>
-<p>If we see scalar multiplication formula above, we see that it requires <cite>n</cite>
-addition, which can be <span class="math">\(O(n)\)</span> operation or, if we consider <cite>n</cite> as <cite>k</cite> bit
-integer then algorithm will be <span class="math">\(O(2^k)`which looks highly inefficient when
-`n\)</span> is large prime number.</p>
-<p>But there is another algorithm which is much faster for this purpose, its called
-<strong>double and add</strong> you can find <a class="reference external" href="https://en.wikipedia.org/wiki/Elliptic_curve_point_multiplication">wikipedia article on it</a>. First I
-did not understand this, but after a while of struggling, and trying to
-implement it myself it became pretty clear. It works with first taking binary
-representation of <cite>n</cite> <span class="math">\(n = n_0 + 2n_1 + 2^2_n2 + ...+2^kn_k\)</span> where
-<span class="math">\([n_0..n_k] \in \{0,1\}\)</span>. Below is pseudo code for the recursive version
-of algorithm.</p>
-<pre class="code python literal-block">
-<span class="k">def</span><span class="w"> </span><span class="nf">scalarmult</span><span class="p">(</span><span class="n">P</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span><span class="w">
-</span>       <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span><span class="w">
-</span>           <span class="k">return</span> <span class="n">P</span> <span class="c1"># identity element</span><span class="w">
-</span>       <span class="k">if</span> <span class="n">n</span> <span class="o">&amp;</span> <span class="mi">1</span><span class="p">:</span><span class="w">
-</span>           <span class="c1"># n is odd we add point</span><span class="w">
-</span>           <span class="k">return</span> <span class="n">point_add</span><span class="p">(</span><span class="n">P</span><span class="p">,</span> <span class="n">scalarmult</span><span class="p">(</span><span class="n">P</span><span class="p">,</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span><span class="w">
-</span>       <span class="k">else</span><span class="p">:</span><span class="w">
-</span>           <span class="k">return</span> <span class="n">scalarmult</span><span class="p">(</span><span class="n">point_double</span><span class="p">(</span><span class="n">P</span><span class="p">),</span> <span class="n">n</span> <span class="o">&gt;&gt;</span> <span class="mi">1</span><span class="p">)</span> <span class="c1"># we double point and multiply by n/2</span>
-</pre>
-<p>Let's consider an example to understand what is this algorithm doing. Lets say
-we want to caculate <cite>21P</cite>. First thing is we denote <cite>21</cite> as binary string
-<cite>10101</cite> now skipping all those 0's and consider only the 1's, so we will have
-<span class="math">\(2^4 + 2^2 + 2^0\)</span>. Now if we multiply P to this representation. So this
-algorithm calculates <cite>21P</cite> as <span class="math">\(16P + 4P + P\)</span>.</p>
-<p>If we consider doubling and adding as constant operations i.e. <span class="math">\(O(1)\)</span> then
-this algorithm will be <span class="math">\(O(\log n)\)</span> (in above 21 can be calculated in 3
-operations which is <span class="math">\(\log 21\)</span>) which is much better than earlier
-<span class="math">\(O(n)\)</span> algorithm.</p>
-<p>Given <cite>n</cite> and <cite>P</cite> we can easily cacluate <span class="math">\(Q = nP\)</span> but given <cite>Q</cite> and <cite>P</cite>
-there is no <em>easy</em> way to find <cite>n</cite> especially when numbers are big. This is the
-<em>&quot;hard&quot;</em> problem or the <em>discrete logarithm problem</em> which makes cryptography
-work.</p>
-</div>
-</div>
-<div class="section" id="conclusion">
-<h2>Conclusion</h2>
-<p>So I learned now about Elliptic curves, its group and operations like scalar
-multiplication and addition. But this is not directly useful, we need to learn
-about <strong>Finite Fields</strong> and <strong>Elliptic Curve over Finite Field</strong> and many more
-concepts before we can go to actual implementation!. I thought of writing finite
-field as part of this post, but then I've already written a lot and there is no
-point in expanding this post more. So finite fields, cyclic groups will be part
-of next post.</p>
-<p>As a closing note, if you are wondering why there is no mention of anything
-about Go, you need to wait a bit more for my actual implementation notes in
-Golang. I would like to write down entire learning process rather than directly
-jumping to implementation. So please bare with me :-).</p>
-</div>
-<script type='text/javascript'>if (!document.getElementById('mathjaxscript_pelican_#%@#$@#')) {
-    var align = "center",
-        indent = "0em",
-        linebreak = "false";
-
-    if (false) {
-        align = (screen.width < 768) ? "left" : align;
-        indent = (screen.width < 768) ? "0em" : indent;
-        linebreak = (screen.width < 768) ? 'true' : linebreak;
-    }
-
-    var mathjaxscript = document.createElement('script');
-    mathjaxscript.id = 'mathjaxscript_pelican_#%@#$@#';
-    mathjaxscript.type = 'text/javascript';
-    mathjaxscript.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.3/latest.js?config=TeX-AMS-MML_HTMLorMML';
-
-    var configscript = document.createElement('script');
-    configscript.type = 'text/x-mathjax-config';
-    configscript[(window.opera ? "innerHTML" : "text")] =
-        "MathJax.Hub.Config({" +
-        "    config: ['MMLorHTML.js']," +
-        "    TeX: { extensions: ['AMSmath.js','AMSsymbols.js','noErrors.js','noUndefined.js'], equationNumbers: { autoNumber: 'none' } }," +
-        "    jax: ['input/TeX','input/MathML','output/HTML-CSS']," +
-        "    extensions: ['tex2jax.js','mml2jax.js','MathMenu.js','MathZoom.js']," +
-        "    displayAlign: '"+ align +"'," +
-        "    displayIndent: '"+ indent +"'," +
-        "    showMathMenu: true," +
-        "    messageStyle: 'normal'," +
-        "    tex2jax: { " +
-        "        inlineMath: [ ['\\\\(','\\\\)'] ], " +
-        "        displayMath: [ ['$$','$$'] ]," +
-        "        processEscapes: true," +
-        "        preview: 'TeX'," +
-        "    }, " +
-        "    'HTML-CSS': { " +
-        "        availableFonts: ['STIX', 'TeX']," +
-        "        preferredFont: 'STIX'," +
-        "        styles: { '.MathJax_Display, .MathJax .mo, .MathJax .mi, .MathJax .mn': {color: 'inherit ! important'} }," +
-        "        linebreaks: { automatic: "+ linebreak +", width: '90% container' }," +
-        "    }, " +
-        "}); " +
-        "if ('default' !== 'default') {" +
-            "MathJax.Hub.Register.StartupHook('HTML-CSS Jax Ready',function () {" +
-                "var VARIANT = MathJax.OutputJax['HTML-CSS'].FONTDATA.VARIANT;" +
-                "VARIANT['normal'].fonts.unshift('MathJax_default');" +
-                "VARIANT['bold'].fonts.unshift('MathJax_default-bold');" +
-                "VARIANT['italic'].fonts.unshift('MathJax_default-italic');" +
-                "VARIANT['-tex-mathit'].fonts.unshift('MathJax_default-italic');" +
-            "});" +
-            "MathJax.Hub.Register.StartupHook('SVG Jax Ready',function () {" +
-                "var VARIANT = MathJax.OutputJax.SVG.FONTDATA.VARIANT;" +
-                "VARIANT['normal'].fonts.unshift('MathJax_default');" +
-                "VARIANT['bold'].fonts.unshift('MathJax_default-bold');" +
-                "VARIANT['italic'].fonts.unshift('MathJax_default-italic');" +
-                "VARIANT['-tex-mathit'].fonts.unshift('MathJax_default-italic');" +
-            "});" +
-        "}";
-
-    (document.body || document.getElementsByTagName('head')[0]).appendChild(configscript);
-    (document.body || document.getElementsByTagName('head')[0]).appendChild(mathjaxscript);
-}
-</script>
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      cryptography, 
-      ecc, 
-      go, 
-      golang, 
-      spake2, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+$$<p>This property is what makes elliptic curves attractive and faster than the normal integer groups where scalar multiplication is actually exponentiation operation.</p><p>If we see scalar multiplication formula above, we see that it requires <span class=title-ref>n</span> addition, which can be $O(n)$ operation or, if we consider <span class=title-ref>n</span> as <span class=title-ref>k</span> bit integer then algorithm will be $`O(2^k)`which looks highly inefficient when
+`n`$ is large prime number.</p><p>But there is another algorithm which is much faster for this purpose, its called <strong>double and add</strong> you can find <a href=https://en.wikipedia.org/wiki/Elliptic_curve_point_multiplication>wikipedia article on it</a>. First I did not understand this, but after a while of struggling, and trying to implement it myself it became pretty clear. It works with first taking binary representation of <span class=title-ref>n</span> $n = n_0 + 2n_1 + 2^2_n2 + ...+2^kn_k$ where $[n_0..n_k] \in \{0,1\}$. Below is pseudo code for the recursive version of algorithm.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=k>def</span> <span class=nf>scalarmult</span><span class=p>(</span><span class=n>P</span><span class=p>,</span> <span class=n>n</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>       <span class=k>if</span> <span class=n>n</span> <span class=o>==</span> <span class=mi>1</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>           <span class=k>return</span> <span class=n>P</span> <span class=c1># identity element</span>
+</span></span><span class=line><span class=cl>       <span class=k>if</span> <span class=n>n</span> <span class=o>&amp;</span> <span class=mi>1</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>           <span class=c1># n is odd we add point</span>
+</span></span><span class=line><span class=cl>           <span class=k>return</span> <span class=n>point_add</span><span class=p>(</span><span class=n>P</span><span class=p>,</span> <span class=n>scalarmult</span><span class=p>(</span><span class=n>P</span><span class=p>,</span> <span class=n>n</span> <span class=o>-</span> <span class=mi>1</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>       <span class=k>else</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>           <span class=k>return</span> <span class=n>scalarmult</span><span class=p>(</span><span class=n>point_double</span><span class=p>(</span><span class=n>P</span><span class=p>),</span> <span class=n>n</span> <span class=o>&gt;&gt;</span> <span class=mi>1</span><span class=p>)</span> <span class=c1># we double point and multiply by n/2</span>
+</span></span></code></pre></div><p>Let&rsquo;s consider an example to understand what is this algorithm doing. Lets say we want to caculate <span class=title-ref>21P</span>. First thing is we denote <span class=title-ref>21</span> as binary string <span class=title-ref>10101</span> now skipping all those 0&rsquo;s and consider only the 1&rsquo;s, so we will have $2^4 + 2^2 + 2^0$. Now if we multiply P to this representation. So this algorithm calculates <span class=title-ref>21P</span> as $16P + 4P + P$.</p><p>If we consider doubling and adding as constant operations i.e. $O(1)$ then this algorithm will be $O(\log n)$ (in above 21 can be calculated in 3 operations which is $\log 21$) which is much better than earlier $O(n)$ algorithm.</p><p>Given <span class=title-ref>n</span> and <span class=title-ref>P</span> we can easily cacluate $Q = nP$ but given <span class=title-ref>Q</span> and <span class=title-ref>P</span> there is no <em>easy</em> way to find <span class=title-ref>n</span> especially when numbers are big. This is the <em>&ldquo;hard&rdquo;</em> problem or the <em>discrete logarithm problem</em> which makes cryptography work.</p><h1 id=conclusion>Conclusion<a hidden class=anchor aria-hidden=true href=#conclusion>#</a></h1><p>So I learned now about Elliptic curves, its group and operations like scalar multiplication and addition. But this is not directly useful, we need to learn about <strong>Finite Fields</strong> and <strong>Elliptic Curve over Finite Field</strong> and many more concepts before we can go to actual implementation!. I thought of writing finite field as part of this post, but then I&rsquo;ve already written a lot and there is no point in expanding this post more. So finite fields, cyclic groups will be part of next post.</p><p>As a closing note, if you are wondering why there is no mention of anything about Go, you need to wait a bit more for my actual implementation notes in Golang. I would like to write down entire learning process rather than directly jumping to implementation. So please bare with me :-).</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/go.html>Go</a></li><li><a href=https://copyninja.in/tags/golang.html>Golang</a></li><li><a href=https://copyninja.in/tags/spake2.html>Spake2</a></li><li><a href=https://copyninja.in/tags/cryptography.html>Cryptography</a></li><li><a href=https://copyninja.in/tags/ecc.html>Ecc</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/golang_spake2_3.html><span class=title>« Prev</span>
+<span>SPAKE2 In Golang: Finite fields of Elliptic Curve</span>
+</a><a class=next href=https://copyninja.in/blog/golang_spake2_1.html><span class=title>Next »</span>
+<span>SPAKE2 In Golang: Journey to Cryptoland begins</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

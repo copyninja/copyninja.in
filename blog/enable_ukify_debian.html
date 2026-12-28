@@ -1,91 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Note to Self: Enabling Unified Kernel Image on Debian </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="debian" />
-    <meta name="tags" content="systemd" />
-    <meta name="tags" content="ukify" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/enable_ukify_debian.html">Note to Self: Enabling Unified Kernel Image on Debian</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Sep 19, 2024
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <div class="admonition note">
-<p class="first admonition-title">Note</p>
-<p class="last"><em>These steps may not work on your system if you are using the default Debian
-installation. This guide assumes that your system is using systemd-boot as the
-bootloader, which is explained in the post linked below.</em></p>
-</div>
-<ul class="simple">
-<li><a class="reference external" href="https://copyninja.in/blog/live_install_debian.html">Install Debian from grml-liveboot</a></li>
-</ul>
-<p>A unified kernel image (UKI) is a single executable that can be booted directly
-from UEFI firmware or automatically sourced by bootloaders with little or no
-configuration. It combines a UEFI boot stub program like
-systemd-stub(7), a Linux kernel image, an initrd, and additional resources into
-a single UEFI PE file.</p>
-<p>systemd-boot already provides a hook for kernel installation via
-<tt class="docutils literal"><span class="pre">/etc/kernel/postinst.d/zz-systemd-boot</span></tt>. We just need a couple of additional
-configurations to generate the UKI image.</p>
-<div class="section" id="installation-and-configuration">
-<h2>Installation and Configuration</h2>
-<ol class="arabic">
-<li><p class="first">Install the <tt class="docutils literal"><span class="pre">systemd-ukify</span></tt> package:</p>
-<div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>systemd-ukify
-</pre></div>
-</li>
-<li><p class="first">Create the following configuration in <tt class="docutils literal">/etc/kernel/install.conf</tt>:</p>
-<div class="highlight"><pre><span></span><span class="na">layout</span><span class="o">=</span><span class="s">uki</span>
-<span class="na">initrd_generator</span><span class="o">=</span><span class="s">dracut</span>
-<span class="na">uki_generator</span><span class="o">=</span><span class="s">ukify</span>
-</pre></div>
-<p>This configuration specifies how to generate the UKI image for the installed
-kernel and which generator to use.</p>
-</li>
-<li><p class="first">Define the kernel command line for the UKI image. Create <tt class="docutils literal">/etc/kernel/uki.conf</tt> with the following content:</p>
-<div class="highlight"><pre><span></span><span class="k">[UKI]</span>
-<span class="na">Cmdline</span><span class="o">=</span><span class="s">@/etc/kernel/cmdline</span>
-</pre></div>
-</li>
-</ol>
-</div>
-<div class="section" id="generating-the-uki-image">
-<h2>Generating the UKI Image</h2>
-<p>To apply these changes, regenerate the UKI image for the currently running kernel:</p>
-<div class="highlight"><pre><span></span>sudo<span class="w"> </span>dpkg-reconfigure<span class="w"> </span>linux-image-<span class="k">$(</span>uname<span class="w"> </span>-r<span class="k">)</span>
-</pre></div>
-</div>
-<div class="section" id="verification">
-<h2>Verification</h2>
-<p>Use the <tt class="docutils literal">bootctl list</tt> command to verify the presence of a &quot;Type #2&quot; entry for the current kernel. The output should look similar to this:</p>
-<div class="highlight"><pre><span></span>bootctl list
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Note to Self: Enabling Unified Kernel Image on Debian | Random Ramblings</title><meta name=description content="Enabling systemd-ukify based booting on Debian"><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/enable_ukify_debian.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/enable_ukify_debian.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/enable_ukify_debian.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Note to Self: Enabling Unified Kernel Image on Debian"><meta property="og:description" content="Enabling systemd-ukify based booting on Debian"><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2024-09-19T11:40:00+05:30"><meta property="article:modified_time" content="2024-09-19T11:40:00+05:30"><meta property="article:tag" content="Debian"><meta property="article:tag" content="Systemd"><meta property="article:tag" content="Ukify"><meta name=twitter:card content="summary"><meta name=twitter:title content="Note to Self: Enabling Unified Kernel Image on Debian"><meta name=twitter:description content="Enabling systemd-ukify based booting on Debian"><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Note to Self: Enabling Unified Kernel Image on Debian","item":"https://copyninja.in/blog/enable_ukify_debian.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Note to Self: Enabling Unified Kernel Image on Debian","name":"Note to Self: Enabling Unified Kernel Image on Debian","description":"Enabling systemd-ukify based booting on Debian","keywords":["debian","systemd","ukify"],"articleBody":" [!NOTE] These steps may not work on your system if you are using the default Debian installation. This guide assumes that your system is using systemd-boot as the bootloader, which is explained in the post linked below.\nInstall Debian from grml-liveboot A unified kernel image (UKI) is a single executable that can be booted directly from UEFI firmware or automatically sourced by bootloaders with little or no configuration. It combines a UEFI boot stub program like systemd-stub(7), a Linux kernel image, an initrd, and additional resources into a single UEFI PE file.\nsystemd-boot already provides a hook for kernel installation via /etc/kernel/postinst.d/zz-systemd-boot. We just need a couple of additional configurations to generate the UKI image.\nInstallation and Configuration Install the systemd-ukify package:\nsudo apt-get install systemd-ukify Create the following configuration in /etc/kernel/install.conf:\nlayout=uki initrd_generator=dracut uki_generator=ukify This configuration specifies how to generate the UKI image for the installed kernel and which generator to use.\nDefine the kernel command line for the UKI image. Create /etc/kernel/uki.conf with the following content:\n[UKI] Cmdline=@/etc/kernel/cmdline Generating the UKI Image To apply these changes, regenerate the UKI image for the currently running kernel:\nsudo dpkg-reconfigure linux-image-$(uname -r) Verification Use the bootctl list command to verify the presence of a “Type #2” entry for the current kernel. The output should look similar to this:\nbootctl list type: Boot Loader Specification Type #2 (.efi) title: Debian GNU/Linux trixie/sid (2d0080583f1a4127ac0b073b1a9d3e61-6.10.9-amd64.efi) (default) (selected) id: 2d0080583f1a4127ac0b073b1a9d3e61-6.10.9-amd64.efi source: /boot/efi/EFI/Linux/2d0080583f1a4127ac0b073b1a9d3e61-6.10.9-amd64.efi sort-key: debian linux: /boot/efi/EFI/Linux/2d0080583f1a4127ac0b073b1a9d3e61-6.10.9-amd64.efi options: systemd.gpt_auto=no quiet root=LABEL=root_disk ro systemd.machine_id=2d0080583f1a4127ac0b073b1a9d3e61 type: Boot Loader Specification Type #2 (.efi) title: Debian GNU/Linux trixie/sid (2d0080583f1a4127ac0b073b1a9d3e61-6.10.7-amd64.efi) id: 2d0080583f1a4127ac0b073b1a9d3e61-6.10.7-amd64.efi source: /boot/efi/EFI/Linux/2d0080583f1a4127ac0b073b1a9d3e61-6.10.7-amd64.efi sort-key: debian linux: /boot/efi/EFI/Linux/2d0080583f1a4127ac0b073b1a9d3e61-6.10.7-amd64.efi options: systemd.gpt_auto=no quiet root=LABEL=root_disk ro systemd.machine_id=2d0080583f1a4127ac0b073b1a9d3e61 type: Automatic title: Reboot Into Firmware Interface id: auto-reboot-to-firmware-setup source: /sys/firmware/efi/efivars/LoaderEntries-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f Cleanup and Reboot Once the “Type #2” entries are generated, remove any “Type #1” entries using the bootctl unlink command. After this, reboot your system to boot from the UKI-based image.\nFuture Considerations The primary use case for a UKI image is secure boot. Signing the UKI image can also be configured in the settings above, but this guide does not cover that process as it requires setting up secure boot on your system.\n","wordCount":"358","inLanguage":"en","datePublished":"2024-09-19T11:40:00+05:30","dateModified":"2024-09-19T11:40:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/enable_ukify_debian.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Note to Self: Enabling Unified Kernel Image on Debian</h1><div class=post-meta><span title=2024-09-19T11:40:00+05:30>September 19, 2024</span>&nbsp;·&nbsp;<span>2 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#installation-and-configuration aria-label="Installation and Configuration">Installation and Configuration</a></li><li><a href=#generating-the-uki-image aria-label="Generating the UKI Image">Generating the UKI Image</a></li><li><a href=#verification aria-label=Verification>Verification</a></li><li><a href=#cleanup-and-reboot aria-label="Cleanup and Reboot">Cleanup and Reboot</a></li><li><a href=#future-considerations aria-label="Future Considerations">Future Considerations</a></li></ul></div></details><div class="post-content md-content"><blockquote><p>[!NOTE]
+<em>These steps may not work on your system if you are using the default Debian installation. This guide assumes that your system is using systemd-boot as the bootloader, which is explained in the post linked below.</em></p></blockquote><ul><li><a href=https://copyninja.in/blog/live_install_debian.html>Install Debian from grml-liveboot</a></li></ul><p>A unified kernel image (UKI) is a single executable that can be booted directly from UEFI firmware or automatically sourced by bootloaders with little or no configuration. It combines a UEFI boot stub program like systemd-stub(7), a Linux kernel image, an initrd, and additional resources into a single UEFI PE file.</p><p>systemd-boot already provides a hook for kernel installation via <code>/etc/kernel/postinst.d/zz-systemd-boot</code>. We just need a couple of additional configurations to generate the UKI image.</p><h1 id=installation-and-configuration>Installation and Configuration<a hidden class=anchor aria-hidden=true href=#installation-and-configuration>#</a></h1><ol><li><p>Install the <code>systemd-ukify</code> package:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>sudo apt-get install systemd-ukify
+</span></span></code></pre></div></li><li><p>Create the following configuration in <code>/etc/kernel/install.conf</code>:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-ini data-lang=ini><span class=line><span class=cl><span class=na>layout</span><span class=o>=</span><span class=s>uki</span>
+</span></span><span class=line><span class=cl><span class=na>initrd_generator</span><span class=o>=</span><span class=s>dracut</span>
+</span></span><span class=line><span class=cl><span class=na>uki_generator</span><span class=o>=</span><span class=s>ukify</span>
+</span></span></code></pre></div><p>This configuration specifies how to generate the UKI image for the installed kernel and which generator to use.</p></li><li><p>Define the kernel command line for the UKI image. Create <code>/etc/kernel/uki.conf</code> with the following content:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-ini data-lang=ini><span class=line><span class=cl><span class=k>[UKI]</span>
+</span></span><span class=line><span class=cl><span class=na>Cmdline</span><span class=o>=</span><span class=s>@/etc/kernel/cmdline</span>
+</span></span></code></pre></div></li></ol><h1 id=generating-the-uki-image>Generating the UKI Image<a hidden class=anchor aria-hidden=true href=#generating-the-uki-image>#</a></h1><p>To apply these changes, regenerate the UKI image for the currently running kernel:</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl>sudo dpkg-reconfigure linux-image-<span class=k>$(</span>uname -r<span class=k>)</span>
+</span></span></code></pre></div><h1 id=verification>Verification<a hidden class=anchor aria-hidden=true href=#verification>#</a></h1><p>Use the <code>bootctl list</code> command to verify the presence of a &ldquo;Type #2&rdquo; entry for the current kernel. The output should look similar to this:</p><pre tabindex=0><code class=language-none data-lang=none>bootctl list
       type: Boot Loader Specification Type #2 (.efi)
      title: Debian GNU/Linux trixie/sid (2d0080583f1a4127ac0b073b1a9d3e61-6.10.9-amd64.efi) (default) (selected)
         id: 2d0080583f1a4127ac0b073b1a9d3e61-6.10.9-amd64.efi
@@ -106,31 +32,11 @@ kernel and which generator to use.</p>
      title: Reboot Into Firmware Interface
         id: auto-reboot-to-firmware-setup
     source: /sys/firmware/efi/efivars/LoaderEntries-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
-</pre></div>
-</div>
-<div class="section" id="cleanup-and-reboot">
-<h2>Cleanup and Reboot</h2>
-<p>Once the &quot;Type #2&quot; entries are generated, remove any &quot;Type #1&quot; entries using the <tt class="docutils literal">bootctl unlink</tt> command. After this, reboot your system to boot from the UKI-based image.</p>
-</div>
-<div class="section" id="future-considerations">
-<h2>Future Considerations</h2>
-<p>The primary use case for a UKI image is secure boot. Signing the UKI image can also be configured in the settings above, but this guide does not cover that process as it requires setting up secure boot on your system.</p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      debian, 
-      systemd, 
-      ukify, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+</code></pre><h1 id=cleanup-and-reboot>Cleanup and Reboot<a hidden class=anchor aria-hidden=true href=#cleanup-and-reboot>#</a></h1><p>Once the &ldquo;Type #2&rdquo; entries are generated, remove any &ldquo;Type #1&rdquo; entries using the <code>bootctl unlink</code> command. After this, reboot your system to boot from the UKI-based image.</p><h1 id=future-considerations>Future Considerations<a hidden class=anchor aria-hidden=true href=#future-considerations>#</a></h1><p>The primary use case for a UKI image is secure boot. Signing the UKI image can also be configured in the settings above, but this guide does not cover that process as it requires setting up secure boot on your system.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li><li><a href=https://copyninja.in/tags/systemd.html>Systemd</a></li><li><a href=https://copyninja.in/tags/ukify.html>Ukify</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/enable_secureboot_ukify.html><span class=title>« Prev</span>
+<span>Note to Self: Enabling Secure Boot with UKI on Debian</span>
+</a><a class=next href=https://copyninja.in/blog/clone_laptop_nvmet.html><span class=title>Next »</span>
+<span>Cloning a laptop over NVME TCP</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

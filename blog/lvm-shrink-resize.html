@@ -1,137 +1,34 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Note to Self: LVM Shrink Resize HowTo </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="lvm" />
-    <meta name="tags" content="debian-installer" />
-    <meta name="tags" content="partition" />
-    <meta name="tags" content="debian" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/lvm-shrink-resize.html">Note to Self: LVM Shrink Resize HowTo</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Oct 05, 2014
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>Recently I had to reinstall a system at office with Debian Wheezy and
-I thought I should use this opportunity to experiment with LVM. Yeah
-I've not used LVM till date, even though I'm using Linux for more than
-5 years now. I know many DD friends who use LVM with LUKS encryption
-and I always wanted to experiment, but since my laptop is only thing
-I've and its currently perfectly in shape I didn't dare to experiment
-it there. This reinstall was golden opportunity for me to experiment
-and learn something new.</p>
-<p>I used Wheezy CD ISO downloaded using <em>jigdo</em> for installation. Now I
-will just go bit off topic and want to share the USB stick
-preparation. I have to say this because I had not done installation
-for quite a while now. Last I did was during Squeeze time so like
-usual I blindly executed following command.</p>
-<div class="highlight"><pre><span></span>cat<span class="w"> </span>debian-wheezy.iso<span class="w"> </span>&gt;<span class="w"> </span>/dev/sdb
-</pre></div>
-<p>Surprisingly USB stick didn't boot! I was getting <strong>Corrupt or missing
-ISO.bin</strong>. So next I tried using <cite>dd</cite> for preparing.</p>
-<div class="highlight"><pre><span></span>dd<span class="w"> </span><span class="k">if</span><span class="o">=</span>debian-wheezy.iso<span class="w"> </span><span class="nv">of</span><span class="o">=</span>/dev/sdb
-</pre></div>
-<p>Surprisingly this also didn't work and I get same error message as
-above. This is when I went back to debian manual and looked for
-installation step and there I found new way!</p>
-<div class="highlight"><pre><span></span>cp<span class="w"> </span>debian-wheezy.iso<span class="w"> </span>/dev/sdb
-</pre></div>
-<p>Look at destination, its a device and voilà this worked! This is
-something new I learnt and I'm surprised how easy it is now to prepare
-USB stick. But I still didn't get why first 2 methods failed!. If you
-guys know please do share.</p>
-<p>Now coming back to LVM. I used default LVM when disk partitioning was
-asked, and I used guided partitioning method provided by
-<cite>debian-installer</cite> and ended up with following layout</p>
-<div class="highlight"><pre><span></span>$<span class="w"> </span>lvs
-<span class="w">  </span>LV<span class="w">     </span>VG<span class="w">        </span>Attr<span class="w">     </span>LSize<span class="w">  </span>Pool<span class="w"> </span>Origin<span class="w"> </span>Data%<span class="w">  </span>Move<span class="w"> </span>Log<span class="w"> </span>Copy%<span class="w">  </span>Convert
-home<span class="w">   </span>system-disk<span class="w"> </span>-wi-ao--<span class="w"> </span><span class="m">62</span>.34g
-root<span class="w">   </span>system-disk<span class="w"> </span>-wi-ao--<span class="w">  </span><span class="m">9</span>.31g
-swap_1<span class="w"> </span>system-disk<span class="w"> </span>-wi-ao--<span class="w">  </span><span class="m">2</span>.64g
-</pre></div>
-<p>So guided partitioning of <cite>debian-installer</cite> allocates 10G for root
-and rest to home and swap. This is not a problem but when I started
-installing required software, I could see root running out of space
-quickly so I wanted to resize root and give it 10G more, for this I
-need to reduce the home by 10G for which I need to first unmount the
-home partition. Unmounting home from running system isn't possible so
-I booted into recovery assuming I can unmount home there but I
-couldn't. <cite>lsof</cite> didn't show any one using /home after searching a bit
-I found <cite>fuser</cite> command and it looks like kernel is using /home which
-is mounted by it.</p>
-<div class="highlight"><pre><span></span>$<span class="w"> </span>fuser<span class="w"> </span>-vm<span class="w"> </span>/home
-<span class="w">                     </span>USER<span class="w">        </span>PID<span class="w"> </span>ACCESS<span class="w"> </span>COMMAND
-/home:<span class="w">               </span>root<span class="w">     </span>kernel<span class="w"> </span>mount<span class="w"> </span>/home
-</pre></div>
-<p>So it isn't possible to unmount /home in recovery mode also. Online
-materials told me to use live-cd for doing this but I didn't have
-patience to do that so I just went ahead commented /home mounting in
-/etc/fstab and rebooted!. This time it worked and /home is not mounted
-on recovery mode. Now comes the hard part resizing home, thanks to
-<a class="reference external" href="http://tldp.org/HOWTO/LVM-HOWTO/reducelv.html">TLDP doc on reducing</a> I coud do this with
-following step</p>
-<div class="highlight"><pre><span></span><span class="c1"># e2fsck -f /dev/volume-name/home</span>
-<span class="c1"># resize2fs /dev/volume-name/home 52G</span>
-<span class="c1"># lvreduce -L-10G /dev/volume-name/home</span>
-</pre></div>
-<p>And now the next part live extending the root partition again thanks
-to <a class="reference external" href="http://tldp.org/HOWTO/LVM-HOWTO/extendlv.html">TLDP doc on extending</a> following command
-did it.</p>
-<div class="highlight"><pre><span></span><span class="c1"># lvextend -L+10G /dev/volume-name/root</span>
-<span class="c1"># resize2fs /dev/volumne-name/root</span>
-</pre></div>
-<p>And now important part! <strong>Uncomment /home line in /etc/fstab so it
-will be mounted normally in next boot</strong> and reboot! On login I can see
-my partitions updated.</p>
-<div class="highlight"><pre><span></span><span class="c1"># lvs</span>
-<span class="w">  </span>LV<span class="w">     </span>VG<span class="w">        </span>Attr<span class="w">     </span>LSize<span class="w">  </span>Pool<span class="w"> </span>Origin<span class="w"> </span>Data%<span class="w">  </span>Move<span class="w"> </span>Log<span class="w"> </span>Copy%<span class="w">  </span>Convert
-home<span class="w">   </span>system-disk<span class="w"> </span>-wi-ao--<span class="w"> </span><span class="m">52</span>.34g
-root<span class="w">   </span>system-disk<span class="w"> </span>-wi-ao--<span class="w"> </span><span class="m">19</span>.31g
-swap_1<span class="w"> </span>system-disk<span class="w"> </span>-wi-ao--<span class="w">  </span><span class="m">2</span>.64g
-</pre></div>
-<p>I've started liking LVM more now! :)</p>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      debian, 
-      debian-installer, 
-      lvm, 
-      partition, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Note to Self: LVM Shrink Resize HowTo | Random Ramblings</title><meta name=description content="Post is a note to self describing LVM shrink and resize of partition"><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/lvm-shrink-resize.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/lvm-shrink-resize.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/lvm-shrink-resize.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Note to Self: LVM Shrink Resize HowTo"><meta property="og:description" content="Post is a note to self describing LVM shrink and resize of partition"><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2014-10-05T12:00:00+05:30"><meta property="article:modified_time" content="2014-10-05T12:00:00+05:30"><meta property="article:tag" content="Lvm"><meta property="article:tag" content="Debian-Installer"><meta property="article:tag" content="Partition"><meta property="article:tag" content="Debian"><meta name=twitter:card content="summary"><meta name=twitter:title content="Note to Self: LVM Shrink Resize HowTo"><meta name=twitter:description content="Post is a note to self describing LVM shrink and resize of partition"><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Note to Self: LVM Shrink Resize HowTo","item":"https://copyninja.in/blog/lvm-shrink-resize.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Note to Self: LVM Shrink Resize HowTo","name":"Note to Self: LVM Shrink Resize HowTo","description":"Post is a note to self describing LVM shrink and resize of partition","keywords":["lvm","debian-installer","partition","debian"],"articleBody":"Recently I had to reinstall a system at office with Debian Wheezy and I thought I should use this opportunity to experiment with LVM. Yeah I’ve not used LVM till date, even though I’m using Linux for more than 5 years now. I know many DD friends who use LVM with LUKS encryption and I always wanted to experiment, but since my laptop is only thing I’ve and its currently perfectly in shape I didn’t dare to experiment it there. This reinstall was golden opportunity for me to experiment and learn something new.\nI used Wheezy CD ISO downloaded using jigdo for installation. Now I will just go bit off topic and want to share the USB stick preparation. I have to say this because I had not done installation for quite a while now. Last I did was during Squeeze time so like usual I blindly executed following command.\ncat debian-wheezy.iso \u003e /dev/sdb Surprisingly USB stick didn’t boot! I was getting Corrupt or missing ISO.bin. So next I tried using dd for preparing.\ndd if=debian-wheezy.iso of=/dev/sdb Surprisingly this also didn’t work and I get same error message as above. This is when I went back to debian manual and looked for installation step and there I found new way!\ncp debian-wheezy.iso /dev/sdb Look at destination, its a device and voilà this worked! This is something new I learnt and I’m surprised how easy it is now to prepare USB stick. But I still didn’t get why first 2 methods failed!. If you guys know please do share.\nNow coming back to LVM. I used default LVM when disk partitioning was asked, and I used guided partitioning method provided by debian-installer and ended up with following layout\n$ lvs LV VG Attr LSize Pool Origin Data% Move Log Copy% Convert home system-disk -wi-ao-- 62.34g root system-disk -wi-ao-- 9.31g swap_1 system-disk -wi-ao-- 2.64g So guided partitioning of debian-installer allocates 10G for root and rest to home and swap. This is not a problem but when I started installing required software, I could see root running out of space quickly so I wanted to resize root and give it 10G more, for this I need to reduce the home by 10G for which I need to first unmount the home partition. Unmounting home from running system isn’t possible so I booted into recovery assuming I can unmount home there but I couldn’t. lsof didn’t show any one using /home after searching a bit I found fuser command and it looks like kernel is using /home which is mounted by it.\n$ fuser -vm /home USER PID ACCESS COMMAND /home: root kernel mount /home So it isn’t possible to unmount /home in recovery mode also. Online materials told me to use live-cd for doing this but I didn’t have patience to do that so I just went ahead commented /home mounting in /etc/fstab and rebooted!. This time it worked and /home is not mounted on recovery mode. Now comes the hard part resizing home, thanks to TLDP doc on reducing I coud do this with following step\n# e2fsck -f /dev/volume-name/home # resize2fs /dev/volume-name/home 52G # lvreduce -L-10G /dev/volume-name/home And now the next part live extending the root partition again thanks to TLDP doc on extending following command did it.\n# lvextend -L+10G /dev/volume-name/root # resize2fs /dev/volumne-name/root And now important part! Uncomment /home line in /etc/fstab so it will be mounted normally in next boot and reboot! On login I can see my partitions updated.\n# lvs LV VG Attr LSize Pool Origin Data% Move Log Copy% Convert home system-disk -wi-ao-- 52.34g root system-disk -wi-ao-- 19.31g swap_1 system-disk -wi-ao-- 2.64g I’ve started liking LVM more now! :)\n","wordCount":"614","inLanguage":"en","datePublished":"2014-10-05T12:00:00+05:30","dateModified":"2014-10-05T12:00:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/lvm-shrink-resize.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Note to Self: LVM Shrink Resize HowTo</h1><div class=post-meta><span title=2014-10-05T12:00:00+05:30>October 5, 2014</span>&nbsp;·&nbsp;<span>3 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><div class="post-content md-content"><p>Recently I had to reinstall a system at office with Debian Wheezy and I thought I should use this opportunity to experiment with LVM. Yeah I&rsquo;ve not used LVM till date, even though I&rsquo;m using Linux for more than 5 years now. I know many DD friends who use LVM with LUKS encryption and I always wanted to experiment, but since my laptop is only thing I&rsquo;ve and its currently perfectly in shape I didn&rsquo;t dare to experiment it there. This reinstall was golden opportunity for me to experiment and learn something new.</p><p>I used Wheezy CD ISO downloaded using <em>jigdo</em> for installation. Now I will just go bit off topic and want to share the USB stick preparation. I have to say this because I had not done installation for quite a while now. Last I did was during Squeeze time so like usual I blindly executed following command.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>cat debian-wheezy.iso &gt; /dev/sdb
+</span></span></code></pre></div><p>Surprisingly USB stick didn&rsquo;t boot! I was getting <strong>Corrupt or missing ISO.bin</strong>. So next I tried using <span class=title-ref>dd</span> for preparing.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>dd <span class=k>if</span><span class=o>=</span>debian-wheezy.iso <span class=nv>of</span><span class=o>=</span>/dev/sdb
+</span></span></code></pre></div><p>Surprisingly this also didn&rsquo;t work and I get same error message as above. This is when I went back to debian manual and looked for installation step and there I found new way!</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>cp debian-wheezy.iso /dev/sdb
+</span></span></code></pre></div><p>Look at destination, its a device and voilà this worked! This is something new I learnt and I&rsquo;m surprised how easy it is now to prepare USB stick. But I still didn&rsquo;t get why first 2 methods failed!. If you guys know please do share.</p><p>Now coming back to LVM. I used default LVM when disk partitioning was asked, and I used guided partitioning method provided by <span class=title-ref>debian-installer</span> and ended up with following layout</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>$ lvs
+</span></span><span class=line><span class=cl>  LV     VG        Attr     LSize  Pool Origin Data%  Move Log Copy%  Convert
+</span></span><span class=line><span class=cl>home   system-disk -wi-ao-- 62.34g
+</span></span><span class=line><span class=cl>root   system-disk -wi-ao--  9.31g
+</span></span><span class=line><span class=cl>swap_1 system-disk -wi-ao--  2.64g
+</span></span></code></pre></div><p>So guided partitioning of <span class=title-ref>debian-installer</span> allocates 10G for root and rest to home and swap. This is not a problem but when I started installing required software, I could see root running out of space quickly so I wanted to resize root and give it 10G more, for this I need to reduce the home by 10G for which I need to first unmount the home partition. Unmounting home from running system isn&rsquo;t possible so I booted into recovery assuming I can unmount home there but I couldn&rsquo;t. <span class=title-ref>lsof</span> didn&rsquo;t show any one using /home after searching a bit I found <span class=title-ref>fuser</span> command and it looks like kernel is using /home which is mounted by it.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>$ fuser -vm /home
+</span></span><span class=line><span class=cl>                     USER        PID ACCESS COMMAND
+</span></span><span class=line><span class=cl>/home:               root     kernel mount /home
+</span></span></code></pre></div><p>So it isn&rsquo;t possible to unmount /home in recovery mode also. Online materials told me to use live-cd for doing this but I didn&rsquo;t have patience to do that so I just went ahead commented /home mounting in /etc/fstab and rebooted!. This time it worked and /home is not mounted on recovery mode. Now comes the hard part resizing home, thanks to <a href=http://tldp.org/HOWTO/LVM-HOWTO/reducelv.html>TLDP doc on reducing</a> I coud do this with following step</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl><span class=c1># e2fsck -f /dev/volume-name/home</span>
+</span></span><span class=line><span class=cl><span class=c1># resize2fs /dev/volume-name/home 52G</span>
+</span></span><span class=line><span class=cl><span class=c1># lvreduce -L-10G /dev/volume-name/home</span>
+</span></span></code></pre></div><p>And now the next part live extending the root partition again thanks to <a href=http://tldp.org/HOWTO/LVM-HOWTO/extendlv.html>TLDP doc on extending</a> following command did it.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl><span class=c1># lvextend -L+10G /dev/volume-name/root</span>
+</span></span><span class=line><span class=cl><span class=c1># resize2fs /dev/volumne-name/root</span>
+</span></span></code></pre></div><p>And now important part! <strong>Uncomment /home line in /etc/fstab so it will be mounted normally in next boot</strong> and reboot! On login I can see my partitions updated.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl><span class=c1># lvs</span>
+</span></span><span class=line><span class=cl>  LV     VG        Attr     LSize  Pool Origin Data%  Move Log Copy%  Convert
+</span></span><span class=line><span class=cl>home   system-disk -wi-ao-- 52.34g
+</span></span><span class=line><span class=cl>root   system-disk -wi-ao-- 19.31g
+</span></span><span class=line><span class=cl>swap_1 system-disk -wi-ao--  2.64g
+</span></span></code></pre></div><p>I&rsquo;ve started liking LVM more now! :)</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/lvm.html>Lvm</a></li><li><a href=https://copyninja.in/tags/debian-installer.html>Debian-Installer</a></li><li><a href=https://copyninja.in/tags/partition.html>Partition</a></li><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/lxc_howto.html><span class=title>« Prev</span>
+<span>Notes: LXC How-To</span>
+</a><a class=next href=https://copyninja.in/blog/networkmanager-wifi-issue.html><span class=title>Next »</span>
+<span>Stop messing with my settings Network Manager</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

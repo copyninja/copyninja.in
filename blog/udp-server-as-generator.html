@@ -1,200 +1,80 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Writing a UDP Broadcast Receiver as Python Iterator </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="python" />
-    <meta name="tags" content="iterators" />
-    <meta name="tags" content="udp server" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/udp-server-as-generator.html">Writing a UDP Broadcast Receiver as Python Iterator</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Aug 19, 2017
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>I had to write a small Python application to listen for some broadcast message
-and process the message. This broadcast messages are actually sort of discovery
-messages to find some peers in a network. Writing a simple UDP Server to listen
-on a particular port was easy; but while designing an application I was
-wondering how can I plugin this server into my main code. There are 2
-possibility</p>
-<ol class="arabic simple">
-<li>Use threading module of python to send the server code in back ground and
-give it a callback to communicate the data to main thread.</li>
-<li>Periodically read some messages from server code and then dispose of server.</li>
-</ol>
-<p>I didn't like first approach because I need to pass a callback function and I
-some how will end up complicating code. Second approach sounded sane but I did
-want to make server more like <em>iterator</em>. I searched around to see if some one
-has attempted to write something similar, but did not find anything useful (may
-be my Googling skills aren't good enough). Anyway so I thought what is wrong in
-trying?. If it works then I'll be happy that I did something different :-).</p>
-<p>The first thing for making iterator in Python is having function <cite>__iter__</cite> and
-<cite>__next__</cite> defined in your class. For Python 2 iterator protocol wanted <cite>next</cite>
-to be defined instead of <cite>__next__</cite>. So for portable code you can define a
-<cite>next</cite> function which in return calls <cite>__next__</cite>.</p>
-<p>So here is my first shot at writing <cite>BroadCastReceiver</cite> class.</p>
-<div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">socket</span><span class="w"> </span><span class="kn">import</span> <span class="n">socket</span><span class="p">,</span> <span class="n">AF_INET</span><span class="p">,</span> <span class="n">SOCK_DGRAM</span>
-
-
-<span class="k">class</span><span class="w"> </span><span class="nc">BroadCastReceiver</span><span class="p">:</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">port</span><span class="p">,</span> <span class="n">msg_len</span><span class="o">=</span><span class="mi">8192</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span> <span class="o">=</span> <span class="n">socket</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span> <span class="n">SOCK_DGRAM</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">setsockopt</span><span class="p">(</span><span class="n">SOL_SOCKET</span><span class="p">,</span> <span class="n">SO_REUSEADDR</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">bind</span><span class="p">((</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">port</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">msg_len</span> <span class="o">=</span> <span class="n">msg_len</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-             <span class="k">return</span> <span class="bp">self</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__next__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-             <span class="k">try</span><span class="p">:</span>
-                 <span class="n">addr</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">recvfrom</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">msg_len</span><span class="p">)</span>
-                 <span class="k">return</span> <span class="n">addr</span><span class="p">,</span> <span class="n">data</span>
-             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-                 <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Got exception trying to recv </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">e</span><span class="p">)</span>
-                 <span class="k">raise</span> <span class="ne">StopIteration</span>
-</pre></div>
-<p>This version of code can be used in a <cite>for</cite> loop to read from socket UDP
-broadcasts. One problem will be that if no packet is received which might be due
-to disconnected network the loop will just block forever. So I had to modify the
-code slightly to add timeout parameter. So changed portion of code is below.</p>
-<div class="highlight"><pre><span></span><span class="o">...</span>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">port</span><span class="p">,</span> <span class="n">msg_len</span><span class="o">=</span><span class="mi">8192</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">15</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span> <span class="o">=</span> <span class="n">socket</span><span class="p">(</span><span class="n">AF_INET</span><span class="p">,</span> <span class="n">SOCK_DGRAM</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">setsockopt</span><span class="p">(</span><span class="n">SOL_SOCKET</span><span class="p">,</span> <span class="n">SO_REUSEADDR</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">settimeout</span><span class="p">(</span><span class="n">timeout</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">msg_len</span> <span class="o">=</span> <span class="n">msg_len</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">bind</span><span class="p">((</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">port</span><span class="p">))</span>
-
- <span class="o">...</span>
-</pre></div>
-<p>So now if network is disconnected or no packet was received for <cite>timeout</cite> period
-we get a <cite>socket.timeout</cite> exception due to which <cite>StopIteration</cite> will be raised
-causing the <cite>for</cite> loop using server as iterator to exit. This avoids us just
-blocking our periodic code run forever when network is disconnected or no
-messages are received for long time. (may be due to connected to wrong network).</p>
-<p>Now every thing looks fine but only part is if we create the server object each
-time our periodic code is called we will have binding issue as we did not
-properly close the socket once iterator has stopped. So I added socket closing
-code in <cite>__del__</cite> function for the class. <cite>__del__</cite> will be called when garbage
-collector try to recollect object when it goes out of scope.</p>
-<div class="highlight"><pre><span></span><span class="o">...</span>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__del__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-</pre></div>
-<p>So the server can be used in <cite>for</cite> loop or by passing the object of server to
-<cite>next</cite> built-in function. Here are 2 examples.</p>
-<div class="highlight"><pre><span></span><span class="n">r</span> <span class="o">=</span> <span class="n">BroadCastReceiver</span><span class="p">(</span><span class="mi">5000</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-<span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
-<span class="k">for</span> <span class="p">(</span><span class="n">address</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span> <span class="ow">in</span> <span class="n">r</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s1">&#39;Got packet from </span><span class="si">%s</span><span class="s1">: </span><span class="si">%s</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="n">address</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
-    <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
-    <span class="c1"># do whatever you want with data</span>
-    <span class="k">if</span> <span class="n">count</span> <span class="o">&gt;</span> <span class="mi">10</span><span class="p">:</span>
-        <span class="k">break</span>
-</pre></div>
-<p>Here we use an counter variable to track iteration and after some iteration we
-exit for loop. Another way is use <cite>for</cite> loop with range of iteration like below.</p>
-<div class="highlight"><pre><span></span><span class="n">r</span> <span class="o">=</span> <span class="n">BroadCastReceiver</span><span class="p">(</span><span class="mi">5000</span><span class="p">,</span>  <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">20</span><span class="p">):</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">address</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
-        <span class="c1"># do whatever you want with data</span>
-    <span class="k">except</span><span class="p">:</span>
-        <span class="k">break</span>
-</pre></div>
-<p>Here an additional try block was needed inside the for loop to card call to
-<cite>next</cite>, this is to handle the timeout or other exception and exit the loop. In
-first case this is not needed as <cite>StopIteration</cite> is understood by <cite>for</cite>.</p>
-<p>Both use cases I described above are mostly useful when it is not critical to
-handle each and every packet (mostly peer discovery) and packets will always be
-sent. So if we miss some peers in one iteration we will still catch them in next
-iteration. We just need to make sure we provide big enough counter to catch most
-peers in each iteration.</p>
-<p>If its critical to receive each packet we can safely send this iterating logic
-to a separate thread which keeps receiving packets and process data as needed.</p>
-<p>For now I tried this pattern mostly with UDP protocol but I'm sure with some
-modification this can be used with TCP as well. I'll be happy to get feed back
-from Pythonistas out there on what you think of this approach. :-)</p>
-<div class="section" id="update">
-<h2>Update</h2>
-<p>I got a suggestion from <em>Ryan Nowakowski</em> to make the server object as <cite>context
-manager</cite> and close the socket in <cite>__exit__</cite> as it can't be guaranteed that
-<cite>__del__</cite> will be called for objects which exists during interpreter exits. So I
-slightly modified the class to add <cite>__enter__</cite> and <cite>__exit__</cite> method like below
-and removed <cite>__del__</cite></p>
-<div class="highlight"><pre><span></span><span class="o">...</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">return</span> <span class="bp">self</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">exc_type</span><span class="p">,</span> <span class="n">exc_value</span><span class="p">,</span> <span class="n">traceback</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-</pre></div>
-<p>Usage pattern is slightly modified because of this and we need to use <cite>with</cite>
-statement while creating object.</p>
-<div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">BroadCastReceiver</span><span class="p">(</span><span class="mi">2000</span><span class="p">)</span> <span class="k">as</span> <span class="n">r</span><span class="p">:</span>
-    <span class="c1"># use server object as you wish</span>
-    <span class="o">...</span>
-</pre></div>
-<p>It is also possible to cleanly close socket without adding context manager that
-is adding <cite>finally</cite> statement to our <cite>try</cite> and <cite>except</cite> block in <cite>__next__</cite>. The
-modified code without adding context manager looks like below.</p>
-<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="fm">__next__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">addr</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">recvfrom</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">msg_len</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">addr</span><span class="p">,</span> <span class="n">data</span>
-    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Got exception trying to recv </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">e</span><span class="p">)</span>
-        <span class="k">raise</span> <span class="ne">StopIteration</span>
-    <span class="k">finally</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-</pre></div>
-<p>When we raise <cite>StopIteration</cite> again from except block, it will be temporarily
-saved and <cite>finally</cite> block is executed which will now close the socket.</p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      iterators, 
-      python, 
-      udp server, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Writing a UDP Broadcast Receiver as Python Iterator | Random Ramblings</title><meta name=description content="Post explaining my experiment of writing a UDP Broadcast Receiving service as a Python iterator."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/udp-server-as-generator.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/udp-server-as-generator.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/udp-server-as-generator.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Writing a UDP Broadcast Receiver as Python Iterator"><meta property="og:description" content="Post explaining my experiment of writing a UDP Broadcast Receiving service as a Python iterator."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2017-08-19T18:58:00+05:30"><meta property="article:modified_time" content="2017-08-19T18:58:00+05:30"><meta property="article:tag" content="Python"><meta property="article:tag" content="Iterators"><meta property="article:tag" content="Udp Server"><meta name=twitter:card content="summary"><meta name=twitter:title content="Writing a UDP Broadcast Receiver as Python Iterator"><meta name=twitter:description content="Post explaining my experiment of writing a UDP Broadcast Receiving service as a Python iterator."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Writing a UDP Broadcast Receiver as Python Iterator","item":"https://copyninja.in/blog/udp-server-as-generator.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Writing a UDP Broadcast Receiver as Python Iterator","name":"Writing a UDP Broadcast Receiver as Python Iterator","description":"Post explaining my experiment of writing a UDP Broadcast Receiving service as a Python iterator.","keywords":["python","iterators","udp server"],"articleBody":"I had to write a small Python application to listen for some broadcast message and process the message. This broadcast messages are actually sort of discovery messages to find some peers in a network. Writing a simple UDP Server to listen on a particular port was easy; but while designing an application I was wondering how can I plugin this server into my main code. There are 2 possibility\nUse threading module of python to send the server code in back ground and give it a callback to communicate the data to main thread. Periodically read some messages from server code and then dispose of server. I didn’t like first approach because I need to pass a callback function and I some how will end up complicating code. Second approach sounded sane but I did want to make server more like iterator. I searched around to see if some one has attempted to write something similar, but did not find anything useful (may be my Googling skills aren’t good enough). Anyway so I thought what is wrong in trying?. If it works then I’ll be happy that I did something different :-).\nThe first thing for making iterator in Python is having function __iter__ and __next__ defined in your class. For Python 2 iterator protocol wanted next to be defined instead of __next__. So for portable code you can define a next function which in return calls __next__.\nSo here is my first shot at writing BroadCastReceiver class.\nfrom socket import socket, AF_INET, SOCK_DGRAM class BroadCastReceiver: def __init__(self, port, msg_len=8192): self.sock = socket(AF_INET, SOCK_DGRAM) self.sock.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1) self.sock.bind(('', port)) self.msg_len = msg_len def __iter__(self): return self def __next__(self): try: addr, data = self.sock.recvfrom(self.msg_len) return addr, data except Exception as e: print(\"Got exception trying to recv %s\" % e) raise StopIteration This version of code can be used in a for loop to read from socket UDP broadcasts. One problem will be that if no packet is received which might be due to disconnected network the loop will just block forever. So I had to modify the code slightly to add timeout parameter. So changed portion of code is below.\n... def __init__(self, port, msg_len=8192, timeout=15): self.sock = socket(AF_INET, SOCK_DGRAM) self.sock.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1) self.sock.settimeout(timeout) self.sock.msg_len = msg_len self.sock.bind(('', port)) ... So now if network is disconnected or no packet was received for timeout period we get a socket.timeout exception due to which StopIteration will be raised causing the for loop using server as iterator to exit. This avoids us just blocking our periodic code run forever when network is disconnected or no messages are received for long time. (may be due to connected to wrong network).\nNow every thing looks fine but only part is if we create the server object each time our periodic code is called we will have binding issue as we did not properly close the socket once iterator has stopped. So I added socket closing code in __del__ function for the class. __del__ will be called when garbage collector try to recollect object when it goes out of scope.\n... def __del__(self): self.sock.close() So the server can be used in for loop or by passing the object of server to next built-in function. Here are 2 examples.\nr = BroadCastReceiver(5000, timeout=10) count = 0 for (address, data) in r: print('Got packet from %s: %s' % address, data) count += 1 # do whatever you want with data if count \u003e 10: break Here we use an counter variable to track iteration and after some iteration we exit for loop. Another way is use for loop with range of iteration like below.\nr = BroadCastReceiver(5000, timeout=10) for i in range(20): try: address, data = next(r) # do whatever you want with data except: break Here an additional try block was needed inside the for loop to card call to next, this is to handle the timeout or other exception and exit the loop. In first case this is not needed as StopIteration is understood by for.\nBoth use cases I described above are mostly useful when it is not critical to handle each and every packet (mostly peer discovery) and packets will always be sent. So if we miss some peers in one iteration we will still catch them in next iteration. We just need to make sure we provide big enough counter to catch most peers in each iteration.\nIf its critical to receive each packet we can safely send this iterating logic to a separate thread which keeps receiving packets and process data as needed.\nFor now I tried this pattern mostly with UDP protocol but I’m sure with some modification this can be used with TCP as well. I’ll be happy to get feed back from Pythonistas out there on what you think of this approach. :-)\nUpdate I got a suggestion from Ryan Nowakowski to make the server object as context manager and close the socket in __exit__ as it can’t be guaranteed that __del__ will be called for objects which exists during interpreter exits. So I slightly modified the class to add __enter__ and __exit__ method like below and removed __del__\n... def __enter__(self): return self def __exit__(self, exc_type, exc_value, traceback): self.sock.close() Usage pattern is slightly modified because of this and we need to use with statement while creating object.\nwith BroadCastReceiver(2000) as r: # use server object as you wish ... It is also possible to cleanly close socket without adding context manager that is adding finally statement to our try and except block in __next__. The modified code without adding context manager looks like below.\ndef __next__(self): try: addr, data = self.sock.recvfrom(self.msg_len) return addr, data except Exception as e: print(\"Got exception trying to recv %s\" % e) raise StopIteration finally: self.sock.close() When we raise StopIteration again from except block, it will be temporarily saved and finally block is executed which will now close the socket.\n","wordCount":"985","inLanguage":"en","datePublished":"2017-08-19T18:58:00+05:30","dateModified":"2017-08-19T18:58:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/udp-server-as-generator.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Writing a UDP Broadcast Receiver as Python Iterator</h1><div class=post-meta><span title=2017-08-19T18:58:00+05:30>August 19, 2017</span>&nbsp;·&nbsp;<span>5 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#update aria-label=Update>Update</a></li></ul></div></details><div class="post-content md-content"><p>I had to write a small Python application to listen for some broadcast message and process the message. This broadcast messages are actually sort of discovery messages to find some peers in a network. Writing a simple UDP Server to listen on a particular port was easy; but while designing an application I was wondering how can I plugin this server into my main code. There are 2 possibility</p><ol><li>Use threading module of python to send the server code in back ground and give it a callback to communicate the data to main thread.</li><li>Periodically read some messages from server code and then dispose of server.</li></ol><p>I didn&rsquo;t like first approach because I need to pass a callback function and I some how will end up complicating code. Second approach sounded sane but I did want to make server more like <em>iterator</em>. I searched around to see if some one has attempted to write something similar, but did not find anything useful (may be my Googling skills aren&rsquo;t good enough). Anyway so I thought what is wrong in trying?. If it works then I&rsquo;ll be happy that I did something different :-).</p><p>The first thing for making iterator in Python is having function <span class=title-ref>__iter__</span> and <span class=title-ref>__next__</span> defined in your class. For Python 2 iterator protocol wanted <span class=title-ref>next</span> to be defined instead of <span class=title-ref>__next__</span>. So for portable code you can define a <span class=title-ref>next</span> function which in return calls <span class=title-ref>__next__</span>.</p><p>So here is my first shot at writing <span class=title-ref>BroadCastReceiver</span> class.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=kn>from</span> <span class=nn>socket</span> <span class=kn>import</span> <span class=n>socket</span><span class=p>,</span> <span class=n>AF_INET</span><span class=p>,</span> <span class=n>SOCK_DGRAM</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>class</span> <span class=nc>BroadCastReceiver</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=k>def</span> <span class=fm>__init__</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>port</span><span class=p>,</span> <span class=n>msg_len</span><span class=o>=</span><span class=mi>8192</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span> <span class=o>=</span> <span class=n>socket</span><span class=p>(</span><span class=n>AF_INET</span><span class=p>,</span> <span class=n>SOCK_DGRAM</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>setsockopt</span><span class=p>(</span><span class=n>SOL_SOCKET</span><span class=p>,</span> <span class=n>SO_REUSEADDR</span><span class=p>,</span> <span class=mi>1</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>bind</span><span class=p>((</span><span class=s1>&#39;&#39;</span><span class=p>,</span> <span class=n>port</span><span class=p>))</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>msg_len</span> <span class=o>=</span> <span class=n>msg_len</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=k>def</span> <span class=fm>__iter__</span><span class=p>(</span><span class=bp>self</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>             <span class=k>return</span> <span class=bp>self</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=k>def</span> <span class=fm>__next__</span><span class=p>(</span><span class=bp>self</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>             <span class=k>try</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>                 <span class=n>addr</span><span class=p>,</span> <span class=n>data</span> <span class=o>=</span> <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>recvfrom</span><span class=p>(</span><span class=bp>self</span><span class=o>.</span><span class=n>msg_len</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>                 <span class=k>return</span> <span class=n>addr</span><span class=p>,</span> <span class=n>data</span>
+</span></span><span class=line><span class=cl>             <span class=k>except</span> <span class=ne>Exception</span> <span class=k>as</span> <span class=n>e</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>                 <span class=nb>print</span><span class=p>(</span><span class=s2>&#34;Got exception trying to recv </span><span class=si>%s</span><span class=s2>&#34;</span> <span class=o>%</span> <span class=n>e</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>                 <span class=k>raise</span> <span class=ne>StopIteration</span>
+</span></span></code></pre></div><p>This version of code can be used in a <span class=title-ref>for</span> loop to read from socket UDP broadcasts. One problem will be that if no packet is received which might be due to disconnected network the loop will just block forever. So I had to modify the code slightly to add timeout parameter. So changed portion of code is below.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=o>...</span>
+</span></span><span class=line><span class=cl>    <span class=k>def</span> <span class=fm>__init__</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>port</span><span class=p>,</span> <span class=n>msg_len</span><span class=o>=</span><span class=mi>8192</span><span class=p>,</span> <span class=n>timeout</span><span class=o>=</span><span class=mi>15</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span> <span class=o>=</span> <span class=n>socket</span><span class=p>(</span><span class=n>AF_INET</span><span class=p>,</span> <span class=n>SOCK_DGRAM</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>setsockopt</span><span class=p>(</span><span class=n>SOL_SOCKET</span><span class=p>,</span> <span class=n>SO_REUSEADDR</span><span class=p>,</span> <span class=mi>1</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>settimeout</span><span class=p>(</span><span class=n>timeout</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>msg_len</span> <span class=o>=</span> <span class=n>msg_len</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>bind</span><span class=p>((</span><span class=s1>&#39;&#39;</span><span class=p>,</span> <span class=n>port</span><span class=p>))</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl> <span class=o>...</span>
+</span></span></code></pre></div><p>So now if network is disconnected or no packet was received for <span class=title-ref>timeout</span> period we get a <span class=title-ref>socket.timeout</span> exception due to which <span class=title-ref>StopIteration</span> will be raised causing the <span class=title-ref>for</span> loop using server as iterator to exit. This avoids us just blocking our periodic code run forever when network is disconnected or no messages are received for long time. (may be due to connected to wrong network).</p><p>Now every thing looks fine but only part is if we create the server object each time our periodic code is called we will have binding issue as we did not properly close the socket once iterator has stopped. So I added socket closing code in <span class=title-ref>__del__</span> function for the class. <span class=title-ref>__del__</span> will be called when garbage collector try to recollect object when it goes out of scope.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=o>...</span>
+</span></span><span class=line><span class=cl>    <span class=k>def</span> <span class=fm>__del__</span><span class=p>(</span><span class=bp>self</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>close</span><span class=p>()</span>
+</span></span></code></pre></div><p>So the server can be used in <span class=title-ref>for</span> loop or by passing the object of server to <span class=title-ref>next</span> built-in function. Here are 2 examples.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>r</span> <span class=o>=</span> <span class=n>BroadCastReceiver</span><span class=p>(</span><span class=mi>5000</span><span class=p>,</span> <span class=n>timeout</span><span class=o>=</span><span class=mi>10</span><span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=n>count</span> <span class=o>=</span> <span class=mi>0</span>
+</span></span><span class=line><span class=cl><span class=k>for</span> <span class=p>(</span><span class=n>address</span><span class=p>,</span> <span class=n>data</span><span class=p>)</span> <span class=ow>in</span> <span class=n>r</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>    <span class=nb>print</span><span class=p>(</span><span class=s1>&#39;Got packet from </span><span class=si>%s</span><span class=s1>: </span><span class=si>%s</span><span class=s1>&#39;</span> <span class=o>%</span> <span class=n>address</span><span class=p>,</span> <span class=n>data</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=n>count</span> <span class=o>+=</span> <span class=mi>1</span>
+</span></span><span class=line><span class=cl>    <span class=c1># do whatever you want with data</span>
+</span></span><span class=line><span class=cl>    <span class=k>if</span> <span class=n>count</span> <span class=o>&gt;</span> <span class=mi>10</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>        <span class=k>break</span>
+</span></span></code></pre></div><p>Here we use an counter variable to track iteration and after some iteration we exit for loop. Another way is use <span class=title-ref>for</span> loop with range of iteration like below.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>r</span> <span class=o>=</span> <span class=n>BroadCastReceiver</span><span class=p>(</span><span class=mi>5000</span><span class=p>,</span>  <span class=n>timeout</span><span class=o>=</span><span class=mi>10</span><span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=k>for</span> <span class=n>i</span> <span class=ow>in</span> <span class=nb>range</span><span class=p>(</span><span class=mi>20</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>    <span class=k>try</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>        <span class=n>address</span><span class=p>,</span> <span class=n>data</span> <span class=o>=</span> <span class=nb>next</span><span class=p>(</span><span class=n>r</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=c1># do whatever you want with data</span>
+</span></span><span class=line><span class=cl>    <span class=k>except</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>        <span class=k>break</span>
+</span></span></code></pre></div><p>Here an additional try block was needed inside the for loop to card call to <span class=title-ref>next</span>, this is to handle the timeout or other exception and exit the loop. In first case this is not needed as <span class=title-ref>StopIteration</span> is understood by <span class=title-ref>for</span>.</p><p>Both use cases I described above are mostly useful when it is not critical to handle each and every packet (mostly peer discovery) and packets will always be sent. So if we miss some peers in one iteration we will still catch them in next iteration. We just need to make sure we provide big enough counter to catch most peers in each iteration.</p><p>If its critical to receive each packet we can safely send this iterating logic to a separate thread which keeps receiving packets and process data as needed.</p><p>For now I tried this pattern mostly with UDP protocol but I&rsquo;m sure with some modification this can be used with TCP as well. I&rsquo;ll be happy to get feed back from Pythonistas out there on what you think of this approach. :-)</p><h1 id=update>Update<a hidden class=anchor aria-hidden=true href=#update>#</a></h1><p>I got a suggestion from <em>Ryan Nowakowski</em> to make the server object as <span class=title-ref>context manager</span> and close the socket in <span class=title-ref>__exit__</span> as it can&rsquo;t be guaranteed that <span class=title-ref>__del__</span> will be called for objects which exists during interpreter exits. So I slightly modified the class to add <span class=title-ref>__enter__</span> and <span class=title-ref>__exit__</span> method like below and removed <span class=title-ref>__del__</span></p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=o>...</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=k>def</span> <span class=fm>__enter__</span><span class=p>(</span><span class=bp>self</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>        <span class=k>return</span> <span class=bp>self</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>    <span class=k>def</span> <span class=fm>__exit__</span><span class=p>(</span><span class=bp>self</span><span class=p>,</span> <span class=n>exc_type</span><span class=p>,</span> <span class=n>exc_value</span><span class=p>,</span> <span class=n>traceback</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>close</span><span class=p>()</span>
+</span></span></code></pre></div><p>Usage pattern is slightly modified because of this and we need to use <span class=title-ref>with</span> statement while creating object.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=k>with</span> <span class=n>BroadCastReceiver</span><span class=p>(</span><span class=mi>2000</span><span class=p>)</span> <span class=k>as</span> <span class=n>r</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>    <span class=c1># use server object as you wish</span>
+</span></span><span class=line><span class=cl>    <span class=o>...</span>
+</span></span></code></pre></div><p>It is also possible to cleanly close socket without adding context manager that is adding <span class=title-ref>finally</span> statement to our <span class=title-ref>try</span> and <span class=title-ref>except</span> block in <span class=title-ref>__next__</span>. The modified code without adding context manager looks like below.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=k>def</span> <span class=fm>__next__</span><span class=p>(</span><span class=bp>self</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>    <span class=k>try</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>        <span class=n>addr</span><span class=p>,</span> <span class=n>data</span> <span class=o>=</span> <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>recvfrom</span><span class=p>(</span><span class=bp>self</span><span class=o>.</span><span class=n>msg_len</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=k>return</span> <span class=n>addr</span><span class=p>,</span> <span class=n>data</span>
+</span></span><span class=line><span class=cl>    <span class=k>except</span> <span class=ne>Exception</span> <span class=k>as</span> <span class=n>e</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>        <span class=nb>print</span><span class=p>(</span><span class=s2>&#34;Got exception trying to recv </span><span class=si>%s</span><span class=s2>&#34;</span> <span class=o>%</span> <span class=n>e</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>        <span class=k>raise</span> <span class=ne>StopIteration</span>
+</span></span><span class=line><span class=cl>    <span class=k>finally</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>        <span class=bp>self</span><span class=o>.</span><span class=n>sock</span><span class=o>.</span><span class=n>close</span><span class=p>()</span>
+</span></span></code></pre></div><p>When we raise <span class=title-ref>StopIteration</span> again from except block, it will be temporarily saved and <span class=title-ref>finally</span> block is executed which will now close the socket.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/python.html>Python</a></li><li><a href=https://copyninja.in/tags/iterators.html>Iterators</a></li><li><a href=https://copyninja.in/tags/udp-server.html>Udp Server</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/email_setup.html><span class=title>« Prev</span>
+<span>My personal Email setup - Notmuch, mbsync, postfix and dovecot</span>
+</a><a class=next href=https://copyninja.in/blog/override-version-pbr.html><span class=title>Next »</span>
+<span>Overriding version information from setup.py with pbr</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

@@ -1,220 +1,94 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Exposing function in python module using entry_points, WSME in a Flask webapp </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="python" />
-    <meta name="tags" content="programming" />
-    <meta name="tags" content="wsme" />
-    <meta name="tags" content="rest" />
-    <meta name="tags" content="setuptools" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/entry_point_wsme.rst.html">Exposing function in python module using entry_points, WSME in a Flask webapp</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Jun 07, 2014
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>The heading might be ambiguous, but I couldn't figure out better
-heading so let me start by explaining what I'm trying to solve here.</p>
-<div class="section" id="problem">
-<h2>Problem</h2>
-<p>I have a python module which contains a function which I want to
-expose as a REST web service in a Flask application. I use WSME for
-Flask application, which actually needs signature of function in
-question and problem comes to picture because function to be exposed
-is foreign to Flask application, it resides in separate python module.</p>
-</div>
-<div class="section" id="solution">
-<h2>Solution</h2>
-<p>While reading <a class="reference external" href="http://julien.danjou.info/">Julien Danjou's</a> <em>Hackers
-Guide To Python</em> book I came across the setuptools <cite>entry_points</cite>
-concept which can be used to extend existing feature of a tool like
-plug-ins. So here I'm going to use this <cite>entry_points</cite> feature from
-setuptools to provide function in the module which can expose the
-signature of function[s] to be exposed through REST. Of course this
-means I need to modify module in question to write entry_points and
-function for giving out signature of function to be exposed.</p>
-<p>I will explain this with small example. I have a dummy module which
-provides a add function and a function which exposes the add functions
-signature.</p>
-<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">a</span> <span class="o">+</span> <span class="n">b</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">expose_rest_func</span><span class="p">():</span>
-    <span class="k">return</span> <span class="p">[</span><span class="n">add</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span>
-</pre></div>
-<p>This is stored in <cite>dummy/__init__.py</cite> file. I use <cite>pbr</cite> tool to
-package my python module. Below is content of <cite>setup.cfg</cite> file.</p>
-<div class="highlight"><pre><span></span><span class="p">[</span><span class="n">metadata</span><span class="p">]</span>
-<span class="n">name</span> <span class="o">=</span> <span class="n">dummy</span>
-<span class="n">author</span> <span class="o">=</span> <span class="n">Vasudev</span> <span class="n">Kamath</span>
-<span class="n">author</span><span class="o">-</span><span class="n">email</span> <span class="o">=</span> <span class="n">kamathvasudev</span><span class="nd">@gmail</span><span class="o">.</span><span class="n">com</span>
-<span class="n">summary</span> <span class="o">=</span> <span class="n">Dummy</span> <span class="n">module</span> <span class="k">for</span> <span class="n">testing</span> <span class="n">purpose</span>
-<span class="n">version</span> <span class="o">=</span> <span class="mf">0.1</span>
-<span class="n">license</span> <span class="o">=</span> <span class="n">MIT</span>
-<span class="n">description</span><span class="o">-</span><span class="n">file</span> <span class="o">=</span>
-  <span class="n">README</span><span class="o">.</span><span class="n">rst</span>
-<span class="n">requires</span><span class="o">-</span><span class="n">python</span> <span class="o">=</span> <span class="o">&gt;=</span> <span class="mf">2.7</span>
-
-<span class="p">[</span><span class="n">files</span><span class="p">]</span>
-<span class="n">packages</span> <span class="o">=</span>
-  <span class="n">dummy</span>
-
-<span class="p">[</span><span class="n">entry_points</span><span class="p">]</span> <span class="o">=</span>
-<span class="n">myapp</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">rest</span> <span class="o">=</span>
-  <span class="n">rest</span> <span class="o">=</span> <span class="n">dummy</span><span class="p">:</span><span class="n">expose_rest_func</span>
-</pre></div>
-<p>The special thing in above file is <cite>entry_points</cite> section, which
-defines function to be hooked into entry_point. In our case
-entry_point <cite>myapp.api.rest</cite> is used by our Flask application to
-interact with modules which expose them. The function which will be
-got accessing the entry_point is <cite>expose_rest_func</cite> which gives the
-function to be exposed its arg types and return types as a list.</p>
-<p>If we are looking at only supporting python3 it was sufficient to know
-function name only and use <a class="reference external" href="http://legacy.python.org/dev/peps/pep-3107">function annotations</a> in function
-definition. Since I want to support both python2 and python3 this is
-out of question.</p>
-<p>Now, just run the following command in virtualenv to get the module
-installed.</p>
-<div class="highlight"><pre><span></span><span class="go">PBR_VERSION=0.1 python setup.py sdist</span>
-<span class="go">pip install dist/dummy_module-0.1.tar.gz</span>
-</pre></div>
-<p>Now if you want to see if the module is exposing entry_point or not
-just use <cite>entry_point_inspector</cite> tool after installing you will get a
-command called <cite>epi</cite> if you run it as follows you should note the
-dummy_module in its output</p>
-<div class="highlight"><pre><span></span><span class="go">epi group list</span>
-<span class="go">+-----------------------------+</span>
-<span class="go">| Name                        |</span>
-<span class="go">+-----------------------------+</span>
-<span class="go">| cliff.formatter.completion  |</span>
-<span class="go">| cliff.formatter.list        |</span>
-<span class="go">| cliff.formatter.show        |</span>
-<span class="go">| console_scripts             |</span>
-<span class="go">| distutils.commands          |</span>
-<span class="go">| distutils.setup_keywords    |</span>
-<span class="go">| egg_info.writers            |</span>
-<span class="go">| epi.commands                |</span>
-<span class="go">| flake8.extension            |</span>
-<span class="go">| setuptools.file_finders     |</span>
-<span class="go">| setuptools.installation     |</span>
-<span class="go">| myapp.api.rest              |</span>
-<span class="go">| stevedore.example.formatter |</span>
-<span class="go">| stevedore.test.extension    |</span>
-<span class="go">| wsme.protocols              |</span>
-<span class="go">+-----------------------------+</span>
-</pre></div>
-<p>So our entry_point is exposed now, we need to access it in our Flask
-application and expose the function using WSME. It is done by below
-code.</p>
-<div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">wsmeext.flask</span><span class="w"> </span><span class="kn">import</span> <span class="n">signature</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="nn">flask</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pkg_resources</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-   <span class="n">app</span> <span class="o">=</span> <span class="n">flask</span><span class="o">.</span><span class="n">Flask</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
-   <span class="n">app</span><span class="o">.</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;DEBUG&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-   <span class="k">for</span> <span class="n">entrypoint</span> <span class="ow">in</span> <span class="n">pkg_resources</span><span class="o">.</span><span class="n">iter_entry_points</span><span class="p">(</span><span class="s1">&#39;myapp.api.rest&#39;</span><span class="p">):</span>
-       <span class="c1"># Ugly but fix is only supporting python3</span>
-       <span class="n">func_signature</span> <span class="o">=</span> <span class="n">entrypoint</span><span class="o">.</span><span class="n">load</span><span class="p">()()</span>
-       <span class="n">app</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">&#39;/&#39;</span> <span class="o">+</span> <span class="n">func_signature</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;POST&#39;</span><span class="p">])(</span>
-           <span class="n">signature</span><span class="p">(</span><span class="n">func_signature</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span>
-               <span class="o">*</span><span class="n">func_signature</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">])(</span><span class="n">func_signature</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
-   <span class="n">app</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-
-<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
-    <span class="n">main</span><span class="p">()</span>
-</pre></div>
-<p>entry_point <cite>myapp.api.rest</cite> are iterated using the pkg_resources
-package provided by setuptools, when I load the entry_point I get back
-the function to be used which is called in same place to get function
-signature. Then I'm calling Flask and WSME decorator functions (yeah
-instead of decorating I'm using them directly over function to be
-exposed).</p>
-<p>The code looks bit ugly at the place where I'm accessing list using
-slices but I can't help it due to limitation of python2 with python3
-there is new packing and unpacking stuff which makes code look bit
-more cooler see below.</p>
-<div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">wsmeext.flask</span><span class="w"> </span><span class="kn">import</span> <span class="n">signature</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="nn">flask</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pkg_resources</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
-    <span class="n">app</span> <span class="o">=</span> <span class="n">flask</span><span class="o">.</span><span class="n">Flask</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
-    <span class="n">app</span><span class="o">.</span><span class="n">config</span><span class="p">[</span><span class="s1">&#39;DEBUG&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="k">for</span> <span class="n">entrypoint</span> <span class="ow">in</span> <span class="n">pkg_resources</span><span class="o">.</span><span class="n">iter_entry_points</span><span class="p">(</span><span class="s1">&#39;silpa.api.rest&#39;</span><span class="p">):</span>
-        <span class="n">func</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">rettype</span> <span class="o">=</span> <span class="n">entrypoint</span><span class="o">.</span><span class="n">load</span><span class="p">()()</span>
-        <span class="n">app</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="s1">&#39;/&#39;</span> <span class="o">+</span> <span class="n">func</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;POST&#39;</span><span class="p">])(</span>
-        <span class="n">signature</span><span class="p">(</span><span class="n">rettype</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)(</span><span class="n">func_signature</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
-    <span class="n">app</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-
-<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
-    <span class="n">main</span><span class="p">()</span>
-</pre></div>
-<p>You can access the service at <cite>http://localhost:5000/add</cite> depending on
-<cite>Accept</cite> header of HTTP you will get either XML or JSON response. If
-you access it from browser you will get XML response.</p>
-</div>
-<div class="section" id="usecase">
-<h2>Usecase</h2>
-<p>Now if you are wondering what is the reason behind this experience,
-this is for <a class="reference external" href="http://silpa.org.in">SILPA Project</a>. I'm trying to
-implement REST service for all Indic language computing module. Since
-all these module are independent of SILPA which is a Flask web app I
-had to find a way to achieve this, and this is what I came up with.</p>
-</div>
-<div class="section" id="conclusion">
-<h2>Conclusion</h2>
-<p>I'm not sure if there is any other approaches to achieve this, if
-there I would love to hear about them. You can write your comments and
-suggestion over <a class="reference external" href="http://scr.im/vasudev">email</a></p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      programming, 
-      python, 
-      rest, 
-      setuptools, 
-      wsme, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Exposing function in python module using entry_points, WSME in a Flask webapp | Random Ramblings</title><meta name=description content="In this post I try to explain how to expose a function in a python module as REST service using WSME from an Flask application using setuptools entry_points feature."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/entry_point_wsme.rst.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/entry_point_wsme.rst.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/entry_point_wsme.rst.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Exposing function in python module using entry_points, WSME in a Flask webapp"><meta property="og:description" content="In this post I try to explain how to expose a function in a python module as REST service using WSME from an Flask application using setuptools entry_points feature."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2014-06-07T18:10:00+05:30"><meta property="article:modified_time" content="2014-06-07T18:10:00+05:30"><meta property="article:tag" content="Python"><meta property="article:tag" content="Programming"><meta property="article:tag" content="Wsme"><meta property="article:tag" content="Rest"><meta property="article:tag" content="Setuptools"><meta name=twitter:card content="summary"><meta name=twitter:title content="Exposing function in python module using entry_points, WSME in a Flask webapp"><meta name=twitter:description content="In this post I try to explain how to expose a function in a python module as REST service using WSME from an Flask application using setuptools entry_points feature."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Exposing function in python module using entry_points, WSME in a Flask webapp","item":"https://copyninja.in/blog/entry_point_wsme.rst.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Exposing function in python module using entry_points, WSME in a Flask webapp","name":"Exposing function in python module using entry_points, WSME in a Flask webapp","description":"In this post I try to explain how to expose a function in a python module as REST service using WSME from an Flask application using setuptools entry_points feature.","keywords":["python","programming","wsme","rest","setuptools"],"articleBody":"The heading might be ambiguous, but I couldn’t figure out better heading so let me start by explaining what I’m trying to solve here.\nProblem I have a python module which contains a function which I want to expose as a REST web service in a Flask application. I use WSME for Flask application, which actually needs signature of function in question and problem comes to picture because function to be exposed is foreign to Flask application, it resides in separate python module.\nSolution While reading Julien Danjou’s Hackers Guide To Python book I came across the setuptools entry_points concept which can be used to extend existing feature of a tool like plug-ins. So here I’m going to use this entry_points feature from setuptools to provide function in the module which can expose the signature of function\n\\[s\\] to be exposed through REST. Of course this means I need to modify module in question to write entry_points and function for giving out signature of function to be exposed.\nI will explain this with small example. I have a dummy module which provides a add function and a function which exposes the add functions signature.\ndef add(a, b): return a + b def expose_rest_func(): return [add, int, int, int] This is stored in dummy/__init__.py file. I use pbr tool to package my python module. Below is content of setup.cfg file.\n[metadata] name = dummy author = Vasudev Kamath author-email = kamathvasudev@gmail.com summary = Dummy module for testing purpose version = 0.1 license = MIT description-file = README.rst requires-python = \u003e= 2.7 [files] packages = dummy [entry_points] = myapp.api.rest = rest = dummy:expose_rest_func The special thing in above file is entry_points section, which defines function to be hooked into entry_point. In our case entry_point myapp.api.rest is used by our Flask application to interact with modules which expose them. The function which will be got accessing the entry_point is expose_rest_func which gives the function to be exposed its arg types and return types as a list.\nIf we are looking at only supporting python3 it was sufficient to know function name only and use function annotations in function definition. Since I want to support both python2 and python3 this is out of question.\nNow, just run the following command in virtualenv to get the module installed.\nPBR_VERSION=0.1 python setup.py sdist pip install dist/dummy_module-0.1.tar.gz Now if you want to see if the module is exposing entry_point or not just use entry_point_inspector tool after installing you will get a command called epi if you run it as follows you should note the dummy_module in its output\nepi group list +-----------------------------+ | Name | +-----------------------------+ | cliff.formatter.completion | | cliff.formatter.list | | cliff.formatter.show | | console_scripts | | distutils.commands | | distutils.setup_keywords | | egg_info.writers | | epi.commands | | flake8.extension | | setuptools.file_finders | | setuptools.installation | | myapp.api.rest | | stevedore.example.formatter | | stevedore.test.extension | | wsme.protocols | +-----------------------------+ So our entry_point is exposed now, we need to access it in our Flask application and expose the function using WSME. It is done by below code.\nfrom wsmeext.flask import signature import flask import pkg_resources def main(): app = flask.Flask(__name__) app.config['DEBUG'] = True for entrypoint in pkg_resources.iter_entry_points('myapp.api.rest'): # Ugly but fix is only supporting python3 func_signature = entrypoint.load()() app.route('/' + func_signature[0].__name__, methods=['POST'])( signature(func_signature[-1], *func_signature[1:-1])(func_signature[0])) app.run() if __name__ == '__main__': main() entry_point myapp.api.rest are iterated using the pkg_resources package provided by setuptools, when I load the entry_point I get back the function to be used which is called in same place to get function signature. Then I’m calling Flask and WSME decorator functions (yeah instead of decorating I’m using them directly over function to be exposed).\nThe code looks bit ugly at the place where I’m accessing list using slices but I can’t help it due to limitation of python2 with python3 there is new packing and unpacking stuff which makes code look bit more cooler see below.\nfrom wsmeext.flask import signature import flask import pkg_resources def main(): app = flask.Flask(__name__) app.config['DEBUG'] = True for entrypoint in pkg_resources.iter_entry_points('silpa.api.rest'): func, *args, rettype = entrypoint.load()() app.route('/' + func.__name__, methods=['POST'])( signature(rettype, *args)(func_signature[0])) app.run() if __name__ == '__main__': main() You can access the service at http://localhost:5000/add depending on Accept header of HTTP you will get either XML or JSON response. If you access it from browser you will get XML response.\nUsecase Now if you are wondering what is the reason behind this experience, this is for SILPA Project. I’m trying to implement REST service for all Indic language computing module. Since all these module are independent of SILPA which is a Flask web app I had to find a way to achieve this, and this is what I came up with.\nConclusion I’m not sure if there is any other approaches to achieve this, if there I would love to hear about them. You can write your comments and suggestion over email\n","wordCount":"813","inLanguage":"en","datePublished":"2014-06-07T18:10:00+05:30","dateModified":"2014-06-07T18:10:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/entry_point_wsme.rst.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Exposing function in python module using entry_points, WSME in a Flask webapp</h1><div class=post-meta><span title=2014-06-07T18:10:00+05:30>June 7, 2014</span>&nbsp;·&nbsp;<span>4 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#problem aria-label=Problem>Problem</a></li><li><a href=#solution aria-label=Solution>Solution</a></li><li><a href=#usecase aria-label=Usecase>Usecase</a></li><li><a href=#conclusion aria-label=Conclusion>Conclusion</a></li></ul></div></details><div class="post-content md-content"><p>The heading might be ambiguous, but I couldn&rsquo;t figure out better heading so let me start by explaining what I&rsquo;m trying to solve here.</p><h1 id=problem>Problem<a hidden class=anchor aria-hidden=true href=#problem>#</a></h1><p>I have a python module which contains a function which I want to expose as a REST web service in a Flask application. I use WSME for Flask application, which actually needs signature of function in question and problem comes to picture because function to be exposed is foreign to Flask application, it resides in separate python module.</p><h1 id=solution>Solution<a hidden class=anchor aria-hidden=true href=#solution>#</a></h1><p>While reading <a href=http://julien.danjou.info/>Julien Danjou&rsquo;s</a> <em>Hackers Guide To Python</em> book I came across the setuptools <span class=title-ref>entry_points</span> concept which can be used to extend existing feature of a tool like plug-ins. So here I&rsquo;m going to use this <span class=title-ref>entry_points</span> feature from setuptools to provide function in the module which can expose the signature of function</p>\[s\]<p>to be exposed through REST. Of course this means I need to modify module in question to write entry_points and function for giving out signature of function to be exposed.</p><p>I will explain this with small example. I have a dummy module which provides a add function and a function which exposes the add functions signature.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=k>def</span> <span class=nf>add</span><span class=p>(</span><span class=n>a</span><span class=p>,</span> <span class=n>b</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>    <span class=k>return</span> <span class=n>a</span> <span class=o>+</span> <span class=n>b</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>def</span> <span class=nf>expose_rest_func</span><span class=p>():</span>
+</span></span><span class=line><span class=cl>    <span class=k>return</span> <span class=p>[</span><span class=n>add</span><span class=p>,</span> <span class=nb>int</span><span class=p>,</span> <span class=nb>int</span><span class=p>,</span> <span class=nb>int</span><span class=p>]</span>
+</span></span></code></pre></div><p>This is stored in <span class=title-ref>dummy/__init__.py</span> file. I use <span class=title-ref>pbr</span> tool to package my python module. Below is content of <span class=title-ref>setup.cfg</span> file.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=p>[</span><span class=n>metadata</span><span class=p>]</span>
+</span></span><span class=line><span class=cl><span class=n>name</span> <span class=o>=</span> <span class=n>dummy</span>
+</span></span><span class=line><span class=cl><span class=n>author</span> <span class=o>=</span> <span class=n>Vasudev</span> <span class=n>Kamath</span>
+</span></span><span class=line><span class=cl><span class=n>author</span><span class=o>-</span><span class=n>email</span> <span class=o>=</span> <span class=n>kamathvasudev</span><span class=nd>@gmail.com</span>
+</span></span><span class=line><span class=cl><span class=n>summary</span> <span class=o>=</span> <span class=n>Dummy</span> <span class=n>module</span> <span class=k>for</span> <span class=n>testing</span> <span class=n>purpose</span>
+</span></span><span class=line><span class=cl><span class=n>version</span> <span class=o>=</span> <span class=mf>0.1</span>
+</span></span><span class=line><span class=cl><span class=n>license</span> <span class=o>=</span> <span class=n>MIT</span>
+</span></span><span class=line><span class=cl><span class=n>description</span><span class=o>-</span><span class=n>file</span> <span class=o>=</span>
+</span></span><span class=line><span class=cl>  <span class=n>README</span><span class=o>.</span><span class=n>rst</span>
+</span></span><span class=line><span class=cl><span class=n>requires</span><span class=o>-</span><span class=n>python</span> <span class=o>=</span> <span class=o>&gt;=</span> <span class=mf>2.7</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=p>[</span><span class=n>files</span><span class=p>]</span>
+</span></span><span class=line><span class=cl><span class=n>packages</span> <span class=o>=</span>
+</span></span><span class=line><span class=cl>  <span class=n>dummy</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=p>[</span><span class=n>entry_points</span><span class=p>]</span> <span class=o>=</span>
+</span></span><span class=line><span class=cl><span class=n>myapp</span><span class=o>.</span><span class=n>api</span><span class=o>.</span><span class=n>rest</span> <span class=o>=</span>
+</span></span><span class=line><span class=cl>  <span class=n>rest</span> <span class=o>=</span> <span class=n>dummy</span><span class=p>:</span><span class=n>expose_rest_func</span>
+</span></span></code></pre></div><p>The special thing in above file is <span class=title-ref>entry_points</span> section, which defines function to be hooked into entry_point. In our case entry_point <span class=title-ref>myapp.api.rest</span> is used by our Flask application to interact with modules which expose them. The function which will be got accessing the entry_point is <span class=title-ref>expose_rest_func</span> which gives the function to be exposed its arg types and return types as a list.</p><p>If we are looking at only supporting python3 it was sufficient to know function name only and use <a href=http://legacy.python.org/dev/peps/pep-3107>function annotations</a> in function definition. Since I want to support both python2 and python3 this is out of question.</p><p>Now, just run the following command in virtualenv to get the module installed.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell-session data-lang=shell-session><span class=line><span class=cl><span class=go>PBR_VERSION=0.1 python setup.py sdist
+</span></span></span><span class=line><span class=cl><span class=go>pip install dist/dummy_module-0.1.tar.gz
+</span></span></span></code></pre></div><p>Now if you want to see if the module is exposing entry_point or not just use <span class=title-ref>entry_point_inspector</span> tool after installing you will get a command called <span class=title-ref>epi</span> if you run it as follows you should note the dummy_module in its output</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell-session data-lang=shell-session><span class=line><span class=cl><span class=go>epi group list
+</span></span></span><span class=line><span class=cl><span class=go>+-----------------------------+
+</span></span></span><span class=line><span class=cl><span class=go>| Name                        |
+</span></span></span><span class=line><span class=cl><span class=go>+-----------------------------+
+</span></span></span><span class=line><span class=cl><span class=go>| cliff.formatter.completion  |
+</span></span></span><span class=line><span class=cl><span class=go>| cliff.formatter.list        |
+</span></span></span><span class=line><span class=cl><span class=go>| cliff.formatter.show        |
+</span></span></span><span class=line><span class=cl><span class=go>| console_scripts             |
+</span></span></span><span class=line><span class=cl><span class=go>| distutils.commands          |
+</span></span></span><span class=line><span class=cl><span class=go>| distutils.setup_keywords    |
+</span></span></span><span class=line><span class=cl><span class=go>| egg_info.writers            |
+</span></span></span><span class=line><span class=cl><span class=go>| epi.commands                |
+</span></span></span><span class=line><span class=cl><span class=go>| flake8.extension            |
+</span></span></span><span class=line><span class=cl><span class=go>| setuptools.file_finders     |
+</span></span></span><span class=line><span class=cl><span class=go>| setuptools.installation     |
+</span></span></span><span class=line><span class=cl><span class=go>| myapp.api.rest              |
+</span></span></span><span class=line><span class=cl><span class=go>| stevedore.example.formatter |
+</span></span></span><span class=line><span class=cl><span class=go>| stevedore.test.extension    |
+</span></span></span><span class=line><span class=cl><span class=go>| wsme.protocols              |
+</span></span></span><span class=line><span class=cl><span class=go>+-----------------------------+
+</span></span></span></code></pre></div><p>So our entry_point is exposed now, we need to access it in our Flask application and expose the function using WSME. It is done by below code.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=kn>from</span> <span class=nn>wsmeext.flask</span> <span class=kn>import</span> <span class=n>signature</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=kn>import</span> <span class=nn>flask</span>
+</span></span><span class=line><span class=cl><span class=kn>import</span> <span class=nn>pkg_resources</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>def</span> <span class=nf>main</span><span class=p>():</span>
+</span></span><span class=line><span class=cl>   <span class=n>app</span> <span class=o>=</span> <span class=n>flask</span><span class=o>.</span><span class=n>Flask</span><span class=p>(</span><span class=vm>__name__</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>   <span class=n>app</span><span class=o>.</span><span class=n>config</span><span class=p>[</span><span class=s1>&#39;DEBUG&#39;</span><span class=p>]</span> <span class=o>=</span> <span class=kc>True</span>
+</span></span><span class=line><span class=cl>   <span class=k>for</span> <span class=n>entrypoint</span> <span class=ow>in</span> <span class=n>pkg_resources</span><span class=o>.</span><span class=n>iter_entry_points</span><span class=p>(</span><span class=s1>&#39;myapp.api.rest&#39;</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>       <span class=c1># Ugly but fix is only supporting python3</span>
+</span></span><span class=line><span class=cl>       <span class=n>func_signature</span> <span class=o>=</span> <span class=n>entrypoint</span><span class=o>.</span><span class=n>load</span><span class=p>()()</span>
+</span></span><span class=line><span class=cl>       <span class=n>app</span><span class=o>.</span><span class=n>route</span><span class=p>(</span><span class=s1>&#39;/&#39;</span> <span class=o>+</span> <span class=n>func_signature</span><span class=p>[</span><span class=mi>0</span><span class=p>]</span><span class=o>.</span><span class=vm>__name__</span><span class=p>,</span> <span class=n>methods</span><span class=o>=</span><span class=p>[</span><span class=s1>&#39;POST&#39;</span><span class=p>])(</span>
+</span></span><span class=line><span class=cl>           <span class=n>signature</span><span class=p>(</span><span class=n>func_signature</span><span class=p>[</span><span class=o>-</span><span class=mi>1</span><span class=p>],</span>
+</span></span><span class=line><span class=cl>               <span class=o>*</span><span class=n>func_signature</span><span class=p>[</span><span class=mi>1</span><span class=p>:</span><span class=o>-</span><span class=mi>1</span><span class=p>])(</span><span class=n>func_signature</span><span class=p>[</span><span class=mi>0</span><span class=p>]))</span>
+</span></span><span class=line><span class=cl>   <span class=n>app</span><span class=o>.</span><span class=n>run</span><span class=p>()</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>if</span> <span class=vm>__name__</span> <span class=o>==</span> <span class=s1>&#39;__main__&#39;</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>    <span class=n>main</span><span class=p>()</span>
+</span></span></code></pre></div><p>entry_point <span class=title-ref>myapp.api.rest</span> are iterated using the pkg_resources package provided by setuptools, when I load the entry_point I get back the function to be used which is called in same place to get function signature. Then I&rsquo;m calling Flask and WSME decorator functions (yeah instead of decorating I&rsquo;m using them directly over function to be exposed).</p><p>The code looks bit ugly at the place where I&rsquo;m accessing list using slices but I can&rsquo;t help it due to limitation of python2 with python3 there is new packing and unpacking stuff which makes code look bit more cooler see below.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=kn>from</span> <span class=nn>wsmeext.flask</span> <span class=kn>import</span> <span class=n>signature</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=kn>import</span> <span class=nn>flask</span>
+</span></span><span class=line><span class=cl><span class=kn>import</span> <span class=nn>pkg_resources</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>def</span> <span class=nf>main</span><span class=p>():</span>
+</span></span><span class=line><span class=cl>    <span class=n>app</span> <span class=o>=</span> <span class=n>flask</span><span class=o>.</span><span class=n>Flask</span><span class=p>(</span><span class=vm>__name__</span><span class=p>)</span>
+</span></span><span class=line><span class=cl>    <span class=n>app</span><span class=o>.</span><span class=n>config</span><span class=p>[</span><span class=s1>&#39;DEBUG&#39;</span><span class=p>]</span> <span class=o>=</span> <span class=kc>True</span>
+</span></span><span class=line><span class=cl>    <span class=k>for</span> <span class=n>entrypoint</span> <span class=ow>in</span> <span class=n>pkg_resources</span><span class=o>.</span><span class=n>iter_entry_points</span><span class=p>(</span><span class=s1>&#39;silpa.api.rest&#39;</span><span class=p>):</span>
+</span></span><span class=line><span class=cl>        <span class=n>func</span><span class=p>,</span> <span class=o>*</span><span class=n>args</span><span class=p>,</span> <span class=n>rettype</span> <span class=o>=</span> <span class=n>entrypoint</span><span class=o>.</span><span class=n>load</span><span class=p>()()</span>
+</span></span><span class=line><span class=cl>        <span class=n>app</span><span class=o>.</span><span class=n>route</span><span class=p>(</span><span class=s1>&#39;/&#39;</span> <span class=o>+</span> <span class=n>func</span><span class=o>.</span><span class=vm>__name__</span><span class=p>,</span> <span class=n>methods</span><span class=o>=</span><span class=p>[</span><span class=s1>&#39;POST&#39;</span><span class=p>])(</span>
+</span></span><span class=line><span class=cl>        <span class=n>signature</span><span class=p>(</span><span class=n>rettype</span><span class=p>,</span> <span class=o>*</span><span class=n>args</span><span class=p>)(</span><span class=n>func_signature</span><span class=p>[</span><span class=mi>0</span><span class=p>]))</span>
+</span></span><span class=line><span class=cl>    <span class=n>app</span><span class=o>.</span><span class=n>run</span><span class=p>()</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>if</span> <span class=vm>__name__</span> <span class=o>==</span> <span class=s1>&#39;__main__&#39;</span><span class=p>:</span>
+</span></span><span class=line><span class=cl>    <span class=n>main</span><span class=p>()</span>
+</span></span></code></pre></div><p>You can access the service at <span class=title-ref>http://localhost:5000/add</span> depending on <span class=title-ref>Accept</span> header of HTTP you will get either XML or JSON response. If you access it from browser you will get XML response.</p><h1 id=usecase>Usecase<a hidden class=anchor aria-hidden=true href=#usecase>#</a></h1><p>Now if you are wondering what is the reason behind this experience, this is for <a href=http://silpa.org.in>SILPA Project</a>. I&rsquo;m trying to implement REST service for all Indic language computing module. Since all these module are independent of SILPA which is a Flask web app I had to find a way to achieve this, and this is what I came up with.</p><h1 id=conclusion>Conclusion<a hidden class=anchor aria-hidden=true href=#conclusion>#</a></h1><p>I&rsquo;m not sure if there is any other approaches to achieve this, if there I would love to hear about them. You can write your comments and suggestion over <a href=http://scr.im/vasudev>email</a></p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/python.html>Python</a></li><li><a href=https://copyninja.in/tags/programming.html>Programming</a></li><li><a href=https://copyninja.in/tags/wsme.html>Wsme</a></li><li><a href=https://copyninja.in/tags/rest.html>Rest</a></li><li><a href=https://copyninja.in/tags/setuptools.html>Setuptools</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/networkmanager-wifi-issue.html><span class=title>« Prev</span>
+<span>Stop messing with my settings Network Manager</span>
+</a><a class=next href=https://copyninja.in/blog/wsme-with-flask.html><span class=title>Next »</span>
+<span>Using WSME with Flask microframework</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

@@ -1,152 +1,21 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Switching from approx to apt-cacher-ng </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Switching from approx to apt-cacher-ng | Random Ramblings</title><meta name=description content="Brief notes on my switch from approx to apt-cacher-ng"><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/approx_to_acng.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/approx_to_acng.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/approx_to_acng.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Switching from approx to apt-cacher-ng"><meta property="og:description" content="Brief notes on my switch from approx to apt-cacher-ng"><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2016-07-17T16:30:00+05:30"><meta property="article:modified_time" content="2016-07-17T16:30:00+05:30"><meta property="article:tag" content="Apt"><meta property="article:tag" content="Approx"><meta property="article:tag" content="Apt-Cacher-Ng"><meta property="article:tag" content="Debian"><meta name=twitter:card content="summary"><meta name=twitter:title content="Switching from approx to apt-cacher-ng"><meta name=twitter:description content="Brief notes on my switch from approx to apt-cacher-ng"><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Switching from approx to apt-cacher-ng","item":"https://copyninja.in/blog/approx_to_acng.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Switching from approx to apt-cacher-ng","name":"Switching from approx to apt-cacher-ng","description":"Brief notes on my switch from approx to apt-cacher-ng","keywords":["apt","approx","apt-cacher-ng","debian"],"articleBody":"After a long ~5 years (from 2011) journey with approx I finally wanted to switch to something new like apt-cacher-ng. And after a bit of changes I finally managed to get apt-cacher-ng into my work flow.\nBit of History I should first give you a brief on how I started using approx. It all started in MiniDebconf 2011 which I organized at my Alma-mater. I met Jonas Smedegaard here and from him I learned about approx. Jonas has a bunch of machines at his home and he was active user of approx and he showed it to me while explaining the Boxer project. I was quite impressed with approx. Back then I was using a 230kbps slow INTERNET connection and I was also maintaining a couple of packages in Debian. Updating the pbuilder chroots was time consuming task for me as I had to download multiple times over slow net. And approx largely solved this problem and I started using it.\n5 years fast forward I now have quite fast INTERNET with good FUP. (About 50GB a month), but I still tend to use approx which makes building packages quite faster. I also use couple of containers on my laptop which all use my laptop as approx cache.\nWhy switch? So why change to apt-cacher-ng?. Approx is a simple tool, it runs mainly with inetd and sits between apt and the repository on INTERNET. Where as apt-cacher-ng provides a lot of features. Below are some listed from the apt-cacher-ng manual.\nuse of TLS/SSL repositories (may be possible with approx but I’m notsure how to do it) Access control of who can access caching server Integration with debdelta (I’ve not tried, approx also supports debdelta) Avoiding use of apt-cacher-ng for some hosts Avoiding caching of some file types Partial mirroring for offline usage. Selection of ipv4 or ipv6 for connections. The biggest change I see is the speed difference between approx and apt-cacher-ng. I think this is mainly because apt-cacher-ng is threaded where as approx runs using inetd.\nI do not want all features of apt-cacher-ng at the moment, but who knows in future I might need some features and hence I decided to switch to apt-cacher-ng over approx.\nTransition Transition from approx to apt-cacher-ng was smoother than I expected. There are 2 approaches you can use one is explicit routing another is transparent routing. I prefer transparent routing and I only had to change my /etc/apt/sources.list to use the actual repository URL.\ndeb http://deb.debian.org/debian unstable main contrib non-free deb-src http://deb.debian.org/debian unstable main deb http://deb.debian.org/debian experimental main contrib non-free deb-src http://deb.debian.org/debian experimental main After above change I had to add a 01proxy configuration file to /etc/apt/apt.conf.d/ with following content.\nAcquire::http::Proxy \"http://localhost:3142/\" I use explicit routing only when using apt-cacher-ng with pbuilder and debootstrap. Following snippet shows explicit routing through /etc/apt/sources.list.\ndeb http://localhost:3142/deb.debian.org/debian unstable main Usage with pbuilder and friends To use apt-cacher-ng with pbuilder you need to modify /etc/pbuilderrc to contain following line\nMIRRORSITE=http://localhost:3142/deb.debian.org/debian Usage with debootstrap To use apt-cacher-ng with debootstrap, pass MIRROR argument of debootstrap as http://localhost:3142/deb.debian.org/debian.\nConclusion I’ve now completed full transition of my work flow to apt-cacher-ng and purged approx and its cache.\nThough it works fine I feel that there will be 2 caches created when you use transparent and explicit proxy using localhost:3142 URL. I’m sure it is possible to configure this to avoid duplication, but I’ve not yet figured it. If you know how to fix this do let me know.\nUpdate Jonas told me that its not 2 caches but 2 routing paths, one for transparent routing and another for explicit routing. So I guess there is nothing here to fix :-).\n","wordCount":"609","inLanguage":"en","datePublished":"2016-07-17T16:30:00+05:30","dateModified":"2016-07-17T16:30:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/approx_to_acng.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Switching from approx to apt-cacher-ng</h1><div class=post-meta><span title=2016-07-17T16:30:00+05:30>July 17, 2016</span>&nbsp;·&nbsp;<span>3 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#bit-of-history aria-label="Bit of History">Bit of History</a></li><li><a href=#why-switch aria-label="Why switch?">Why switch?</a></li><li><a href=#transition aria-label=Transition>Transition</a><ul><li><a href=#usage-with-pbuilder-and-friends aria-label="Usage with pbuilder and friends">Usage with pbuilder and friends</a></li><li><a href=#usage-with-debootstrap aria-label="Usage with debootstrap">Usage with debootstrap</a></li></ul></li><li><a href=#conclusion aria-label=Conclusion>Conclusion</a><ul><li><a href=#update aria-label=Update>Update</a></li></ul></li></ul></div></details><div class="post-content md-content"><p>After a long ~5 years (from 2011) journey with approx I finally wanted to switch to something new like apt-cacher-ng. And after a bit of changes I finally managed to get apt-cacher-ng into my work flow.</p><h1 id=bit-of-history>Bit of History<a hidden class=anchor aria-hidden=true href=#bit-of-history>#</a></h1><p>I should first give you a brief on how I started using approx. It all started in MiniDebconf 2011 which I organized at my Alma-mater. I met Jonas Smedegaard here and from him I learned about approx. Jonas has a bunch of machines at his home and he was active user of approx and he showed it to me while explaining the <em>Boxer</em> project. I was quite impressed with approx. Back then I was using a 230kbps slow INTERNET connection and I was also maintaining a couple of packages in Debian. Updating the pbuilder chroots was time consuming task for me as I had to download multiple times over slow net. And approx largely solved this problem and I started using it.</p><p>5 years fast forward I now have quite fast INTERNET with good FUP. (About 50GB a month), but I still tend to use approx which makes building packages quite faster. I also use couple of containers on my laptop which all use my laptop as approx cache.</p><h1 id=why-switch>Why switch?<a hidden class=anchor aria-hidden=true href=#why-switch>#</a></h1><p>So why change to apt-cacher-ng?. Approx is a simple tool, it runs mainly with inetd and sits between apt and the repository on INTERNET. Where as apt-cacher-ng provides a lot of features. Below are some listed from the apt-cacher-ng manual.</p><ul><li>use of TLS/SSL repositories (may be possible with approx but I&rsquo;m notsure how to do it)</li><li>Access control of who can access caching server</li><li>Integration with debdelta (I&rsquo;ve not tried, approx also supports debdelta)</li><li>Avoiding use of apt-cacher-ng for some hosts</li><li>Avoiding caching of some file types</li><li>Partial mirroring for offline usage.</li><li>Selection of ipv4 or ipv6 for connections.</li></ul><p>The biggest change I see is the speed difference between approx and apt-cacher-ng. I think this is mainly because apt-cacher-ng is threaded where as approx runs using inetd.</p><p>I do not want all features of apt-cacher-ng at the moment, but who knows in future I might need some features and hence I decided to switch to apt-cacher-ng over approx.</p><h1 id=transition>Transition<a hidden class=anchor aria-hidden=true href=#transition>#</a></h1><p>Transition from approx to apt-cacher-ng was smoother than I expected. There are 2 approaches you can use one is explicit routing another is transparent routing. I prefer transparent routing and I only had to change my /etc/apt/sources.list to use the actual repository URL.</p><pre tabindex=0><code class=language-sources.list data-lang=sources.list>deb http://deb.debian.org/debian unstable main contrib non-free
+deb-src http://deb.debian.org/debian unstable main
 
-
-
-    <meta name="tags" content="apt" />
-    <meta name="tags" content="approx" />
-    <meta name="tags" content="apt-cacher-ng" />
-    <meta name="tags" content="debian" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/approx_to_acng.html">Switching from approx to apt-cacher-ng</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Jul 17, 2016
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>After a long ~5 years (from 2011) journey with approx I finally wanted
-to switch to something new like apt-cacher-ng. And after a bit of
-changes I finally managed to get apt-cacher-ng into my work flow.</p>
-<div class="section" id="bit-of-history">
-<h2>Bit of History</h2>
-<p>I should first give you a brief on how I started using approx. It all
-started in MiniDebconf 2011 which I organized at my Alma-mater. I met
-Jonas Smedegaard here and from him I learned about approx. Jonas has a
-bunch of machines at his home and he was active user of approx and he
-showed it to me while explaining the <em>Boxer</em> project. I was quite
-impressed with approx. Back then I was using a 230kbps slow INTERNET
-connection and I was also maintaining a couple of packages in
-Debian. Updating the pbuilder chroots was time consuming task for me
-as I had to download multiple times over slow net. And approx largely
-solved this problem and I started using it.</p>
-<p>5 years fast forward I now have quite fast INTERNET with good
-FUP. (About 50GB a month), but I still tend to use approx which makes
-building packages quite faster. I also use couple of containers on my
-laptop which all use my laptop as approx cache.</p>
-</div>
-<div class="section" id="why-switch">
-<h2>Why switch?</h2>
-<p>So why change to apt-cacher-ng?. Approx is a simple tool, it runs
-mainly with inetd and sits between apt and the repository on
-INTERNET. Where as apt-cacher-ng provides a lot of features. Below are
-some listed from the apt-cacher-ng manual.</p>
-<ul class="simple">
-<li>use of TLS/SSL repositories (may be possible with approx but I'm notsure how to do it)</li>
-<li>Access control of who can access caching server</li>
-<li>Integration with debdelta (I've not tried, approx also supports
-debdelta)</li>
-<li>Avoiding use of apt-cacher-ng for some hosts</li>
-<li>Avoiding caching of some file types</li>
-<li>Partial mirroring for offline usage.</li>
-<li>Selection of ipv4 or ipv6 for connections.</li>
-</ul>
-<p>The biggest change I see is the speed difference between approx and
-apt-cacher-ng. I think this is mainly because apt-cacher-ng is threaded where as approx
-runs using inetd.</p>
-<p>I do not want all features of apt-cacher-ng at the moment, but who knows in
-future I might need some features and hence I decided to switch to
-apt-cacher-ng over approx.</p>
-</div>
-<div class="section" id="transition">
-<h2>Transition</h2>
-<p>Transition from approx to apt-cacher-ng was smoother than I
-expected. There are 2 approaches you can use one is explicit routing
-another is transparent routing. I prefer transparent routing and I
-only had to change my /etc/apt/sources.list to use the actual
-repository URL.</p>
-<div class="highlight"><pre><span></span><span class="k">deb</span><span class="w"> </span><span class="s">http://deb.debian.org/debian</span><span class="w"> </span><span class="kp">unstable</span><span class="w"> </span><span class="kp">main</span><span class="w"> </span><span class="kp">contrib</span><span class="w"> </span><span class="kp">non-free</span>
-<span class="k">deb-src</span><span class="w"> </span><span class="s">http://deb.debian.org/debian</span><span class="w"> </span><span class="kp">unstable</span><span class="w"> </span><span class="kp">main</span>
-
-<span class="k">deb</span><span class="w"> </span><span class="s">http://deb.debian.org/debian</span><span class="w"> </span><span class="kp">experimental</span><span class="w"> </span><span class="kp">main</span><span class="w"> </span><span class="kp">contrib</span><span class="w"> </span><span class="kp">non-free</span>
-<span class="k">deb-src</span><span class="w"> </span><span class="s">http://deb.debian.org/debian</span><span class="w"> </span><span class="kp">experimental</span><span class="w"> </span><span class="kp">main</span>
-</pre></div>
-<p>After above change I had to add a <em>01proxy</em> configuration file to
-<em>/etc/apt/apt.conf.d/</em> with following content.</p>
-<div class="highlight"><pre><span></span>Acquire::http::Proxy &quot;http://localhost:3142/&quot;
-</pre></div>
-<p>I use explicit routing only when using apt-cacher-ng with pbuilder and
-debootstrap. Following snippet shows explicit routing through <em>/etc/apt/sources.list</em>.</p>
-<div class="highlight"><pre><span></span><span class="k">deb</span><span class="w"> </span><span class="s">http://localhost:3142/deb.debian.org/debian</span><span class="w"> </span><span class="kp">unstable</span><span class="w"> </span><span class="kp">main</span>
-</pre></div>
-<div class="section" id="usage-with-pbuilder-and-friends">
-<h3>Usage with pbuilder and friends</h3>
-<p>To use apt-cacher-ng with pbuilder you need to modify /etc/pbuilderrc
-to contain following line</p>
-<div class="highlight"><pre><span></span><span class="nv">MIRRORSITE</span><span class="o">=</span>http://localhost:3142/deb.debian.org/debian
-</pre></div>
-</div>
-<div class="section" id="usage-with-debootstrap">
-<h3>Usage with debootstrap</h3>
-<p>To use apt-cacher-ng with debootstrap, pass MIRROR argument of
-debootstrap as <cite>http://localhost:3142/deb.debian.org/debian</cite>.</p>
-</div>
-</div>
-<div class="section" id="conclusion">
-<h2>Conclusion</h2>
-<p>I've now completed full transition of my work flow to apt-cacher-ng
-and purged approx and its cache.</p>
-<div class="strike docutils container">
-Though it works fine I feel that there will be 2 caches created when
-you use transparent and explicit proxy using localhost:3142 URL. I'm
-sure it is possible to configure this to avoid duplication, but I've
-not yet figured it. If you know how to fix this do let me know.</div>
-<div class="section" id="update">
-<h3>Update</h3>
-<p>Jonas told me that its not 2 caches but 2 routing paths, one for
-transparent routing and another for explicit routing. So I guess there
-is nothing here to fix :-).</p>
-</div>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      approx, 
-      apt, 
-      apt-cacher-ng, 
-      debian, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+deb http://deb.debian.org/debian experimental main contrib non-free
+deb-src http://deb.debian.org/debian experimental main
+</code></pre><p>After above change I had to add a <em>01proxy</em> configuration file to <em>/etc/apt/apt.conf.d/</em> with following content.</p><pre tabindex=0><code class=language-conf data-lang=conf>Acquire::http::Proxy &#34;http://localhost:3142/&#34;
+</code></pre><p>I use explicit routing only when using apt-cacher-ng with pbuilder and debootstrap. Following snippet shows explicit routing through <em>/etc/apt/sources.list</em>.</p><pre tabindex=0><code class=language-sources.list data-lang=sources.list>deb http://localhost:3142/deb.debian.org/debian unstable main
+</code></pre><h2 id=usage-with-pbuilder-and-friends>Usage with pbuilder and friends<a hidden class=anchor aria-hidden=true href=#usage-with-pbuilder-and-friends>#</a></h2><p>To use apt-cacher-ng with pbuilder you need to modify /etc/pbuilderrc to contain following line</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-sh data-lang=sh><span class=line><span class=cl><span class=nv>MIRRORSITE</span><span class=o>=</span>http://localhost:3142/deb.debian.org/debian
+</span></span></code></pre></div><h2 id=usage-with-debootstrap>Usage with debootstrap<a hidden class=anchor aria-hidden=true href=#usage-with-debootstrap>#</a></h2><p>To use apt-cacher-ng with debootstrap, pass MIRROR argument of debootstrap as <span class=title-ref>http://localhost:3142/deb.debian.org/debian</span>.</p><h1 id=conclusion>Conclusion<a hidden class=anchor aria-hidden=true href=#conclusion>#</a></h1><p>I&rsquo;ve now completed full transition of my work flow to apt-cacher-ng and purged approx and its cache.</p><div class="container strike"><p>Though it works fine I feel that there will be 2 caches created when you use transparent and explicit proxy using localhost:3142 URL. I&rsquo;m sure it is possible to configure this to avoid duplication, but I&rsquo;ve not yet figured it. If you know how to fix this do let me know.</p></div><h2 id=update>Update<a hidden class=anchor aria-hidden=true href=#update>#</a></h2><p>Jonas told me that its not 2 caches but 2 routing paths, one for transparent routing and another for explicit routing. So I guess there is nothing here to fix :-).</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/apt.html>Apt</a></li><li><a href=https://copyninja.in/tags/approx.html>Approx</a></li><li><a href=https://copyninja.in/tags/apt-cacher-ng.html>Apt-Cacher-Ng</a></li><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/fun-with-html-encoding.html><span class=title>« Prev</span>
+<span>Magic: Attach a HTML file to mail and get different on other side</span>
+</a><a class=next href=https://copyninja.in/blog/cython_setuptools.html><span class=title>Next »</span>
+<span>Integrating Cython extension with setuptools and unit testing</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

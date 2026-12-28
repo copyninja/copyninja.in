@@ -1,169 +1,77 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Integrating Cython extension with setuptools and unit testing </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="python" />
-    <meta name="tags" content="cython" />
-    <meta name="tags" content="setuptools" />
-    <meta name="tags" content="pbr" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/cython_setuptools.html">Integrating Cython extension with setuptools and unit testing</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Jun 26, 2016
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>I was reviewing changes for <a class="reference external" href="https://github.com/libindic/indic-trans">indic-trans</a> as part of GSoC 2016. The
-module is an improvisation for our original transliteration module
-which was doing its job by substitution.</p>
-<p>This new module uses machine learning of some sort and utilizes
-<em>Cython</em>, <em>numpy</em> and <em>scipy</em>. Student had kept pre-compiled shared
-library in the git tree to make sure it builds and passes the
-test. But this was not correct way. I started looking at way to build
-these files and remove it from the code base.</p>
-<p>There is a <a class="reference external" href="http://docs.cython.org/src/quickstart/build.html">cython documentation</a> for distutils but
-none for setuptools. Probably it is similar to other Python extension
-integration into setuptools, but this was first time for me so after a
-bit of searching and trial and error below is what I did.</p>
-<p>We need to use <cite>Extensions</cite> class from setuptools and give it path to
-modules we want to build. In my case <cite>beamsearch</cite> and <cite>viterbi</cite> are 2
-modules. So I added following lines to setup.py</p>
-<div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">setuptools.extension</span><span class="w"> </span><span class="kn">import</span> <span class="n">Extension</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">Cython.Build</span><span class="w"> </span><span class="kn">import</span> <span class="n">cythonize</span>
-
-<span class="n">extensions</span> <span class="o">=</span> <span class="p">[</span>
- <span class="n">Extension</span><span class="p">(</span>
-     <span class="s2">&quot;indictrans._decode.beamsearch&quot;</span><span class="p">,</span>
-     <span class="p">[</span>
-         <span class="s2">&quot;indictrans/_decode/beamsearch.pyx&quot;</span>
-     <span class="p">],</span>
-     <span class="n">include_dirs</span><span class="o">=</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">get_include</span><span class="p">()]</span>
- <span class="p">),</span>
- <span class="n">Extension</span><span class="p">(</span>
-     <span class="s2">&quot;indictrans._decode.viterbi&quot;</span><span class="p">,</span>
-     <span class="p">[</span>
-         <span class="s2">&quot;indictrans/_decode/viterbi.pyx&quot;</span>
-     <span class="p">],</span>
-     <span class="n">include_dirs</span><span class="o">=</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">get_include</span><span class="p">()]</span>
- <span class="p">)</span>
-
-<span class="p">]</span>
-</pre></div>
-<p>First argument to <cite>Extensions</cite> is the module name and second argument
-is a list of files to be used in building the module. The additional
-<cite>inculde_dirs</cite> argument is not normally necessary unless you are
-working in virtualenv. In my system the build used to work without
-this but it was failing in Travis CI, so added it to fix the CI
-builds. OTOH it did work without this on Circle CI.</p>
-<p>Next is provide this <cite>extensions</cite> to <cite>ext_modules</cite> argument to <cite>setup</cite>
-as shown below</p>
-<div class="highlight"><pre><span></span><span class="n">setup</span><span class="p">(</span>
- <span class="n">setup_requires</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;pbr&#39;</span><span class="p">],</span>
- <span class="n">pbr</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
- <span class="n">ext_modules</span><span class="o">=</span><span class="n">cythonize</span><span class="p">(</span><span class="n">extensions</span><span class="p">)</span>
-<span class="p">)</span>
-</pre></div>
-<p>And for the reference here is full setup.py after modifications.</p>
-<div class="highlight"><pre><span></span><span class="ch">#!/usr/bin/env python</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">setuptools</span><span class="w"> </span><span class="kn">import</span> <span class="n">setup</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">setuptools.extension</span><span class="w"> </span><span class="kn">import</span> <span class="n">Extension</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">Cython.Build</span><span class="w"> </span><span class="kn">import</span> <span class="n">cythonize</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
-
-
-<span class="n">extensions</span> <span class="o">=</span> <span class="p">[</span>
-  <span class="n">Extension</span><span class="p">(</span>
-     <span class="s2">&quot;indictrans._decode.beamsearch&quot;</span><span class="p">,</span>
-     <span class="p">[</span>
-         <span class="s2">&quot;indictrans/_decode/beamsearch.pyx&quot;</span>
-     <span class="p">],</span>
-     <span class="n">include_dirs</span><span class="o">=</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">get_include</span><span class="p">()]</span>
-  <span class="p">),</span>
-  <span class="n">Extension</span><span class="p">(</span>
-     <span class="s2">&quot;indictrans._decode.viterbi&quot;</span><span class="p">,</span>
-     <span class="p">[</span>
-         <span class="s2">&quot;indictrans/_decode/viterbi.pyx&quot;</span>
-     <span class="p">],</span>
-     <span class="n">include_dirs</span><span class="o">=</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">get_include</span><span class="p">()]</span>
-  <span class="p">)</span>
-<span class="p">]</span>
-
-<span class="n">setup</span><span class="p">(</span>
-  <span class="n">setup_requires</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;pbr&#39;</span><span class="p">],</span>
-  <span class="n">pbr</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-  <span class="n">ext_modules</span><span class="o">=</span><span class="n">cythonize</span><span class="p">(</span><span class="n">extensions</span><span class="p">)</span>
-<span class="p">)</span>
-</pre></div>
-<p>So now we can build the extensions (shared library) using following
-command.</p>
-<div class="highlight"><pre><span></span>python<span class="w"> </span>setup.py<span class="w"> </span>build_ext
-</pre></div>
-<p>Another challenge I faced was missing extension when running test. We
-use pbr in above project and testrepository with subunit for running
-tests. Looks like it does not build extensions by default so I
-modified the Makefile to build the extension in place before running
-test. The <cite>travis</cite> target of my Makefile is as follows.</p>
-<div class="highlight"><pre><span></span><span class="nf">travis</span><span class="o">:</span>
-<span class="w">     </span><span class="o">[</span><span class="w"> </span>!<span class="w"> </span>-d<span class="w"> </span>.testrepository<span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="se">\</span>
-<span class="w">             </span>find<span class="w"> </span>.testrepository<span class="w"> </span>-name<span class="w"> </span><span class="s2">&quot;times.dbm*&quot;</span><span class="w"> </span>-delete
-<span class="w">     </span>python<span class="w"> </span>setup.py<span class="w"> </span>build_ext<span class="w"> </span>-i
-<span class="w">     </span>python<span class="w"> </span>setup.py<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--coverage<span class="w"> </span><span class="se">\</span>
-<span class="w">             </span>--coverage-package-name<span class="o">=</span>indictrans
-<span class="w">     </span>flake8<span class="w"> </span>--max-complexity<span class="w"> </span><span class="m">10</span><span class="w"> </span>indictrans
-</pre></div>
-<p>I had to build the extension in place using <cite>-i</cite> switch. This is
-because other wise the tests won't find the
-<cite>indictrans._decode.beamsearch</cite> and <cite>indictrans._decode.viterbi
-modules</cite>. What basically <cite>-i</cite> switch does is after building shared
-library symlinks it to the module directory, in ourcase
-<cite>indictrans._decode</cite></p>
-<p>The test for existence of .testrepository folder is over come <a class="reference external" href="https://bugs.launchpad.net/testrepository/+bug/1229445">this
-bug</a> in
-testrepository which results in test failure when running tests using
-<cite>tox</cite>.</p>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      cython, 
-      pbr, 
-      python, 
-      setuptools, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Integrating Cython extension with setuptools and unit testing | Random Ramblings</title><meta name=description content="This post describes how to integrate a cython extension with setuptools."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/cython_setuptools.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/cython_setuptools.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/cython_setuptools.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Integrating Cython extension with setuptools and unit testing"><meta property="og:description" content="This post describes how to integrate a cython extension with setuptools."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2016-06-26T19:54:00+05:30"><meta property="article:modified_time" content="2016-06-26T19:54:00+05:30"><meta property="article:tag" content="Python"><meta property="article:tag" content="Cython"><meta property="article:tag" content="Setuptools"><meta property="article:tag" content="Pbr"><meta name=twitter:card content="summary"><meta name=twitter:title content="Integrating Cython extension with setuptools and unit testing"><meta name=twitter:description content="This post describes how to integrate a cython extension with setuptools."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Integrating Cython extension with setuptools and unit testing","item":"https://copyninja.in/blog/cython_setuptools.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Integrating Cython extension with setuptools and unit testing","name":"Integrating Cython extension with setuptools and unit testing","description":"This post describes how to integrate a cython extension with setuptools.","keywords":["python","cython","setuptools","pbr"],"articleBody":"I was reviewing changes for indic-trans as part of GSoC 2016. The module is an improvisation for our original transliteration module which was doing its job by substitution.\nThis new module uses machine learning of some sort and utilizes Cython, numpy and scipy. Student had kept pre-compiled shared library in the git tree to make sure it builds and passes the test. But this was not correct way. I started looking at way to build these files and remove it from the code base.\nThere is a cython documentation for distutils but none for setuptools. Probably it is similar to other Python extension integration into setuptools, but this was first time for me so after a bit of searching and trial and error below is what I did.\nWe need to use Extensions class from setuptools and give it path to modules we want to build. In my case beamsearch and viterbi are 2 modules. So I added following lines to setup.py\nfrom setuptools.extension import Extension from Cython.Build import cythonize extensions = [ Extension( \"indictrans._decode.beamsearch\", [ \"indictrans/_decode/beamsearch.pyx\" ], include_dirs=[numpy.get_include()] ), Extension( \"indictrans._decode.viterbi\", [ \"indictrans/_decode/viterbi.pyx\" ], include_dirs=[numpy.get_include()] ) ] First argument to Extensions is the module name and second argument is a list of files to be used in building the module. The additional inculde_dirs argument is not normally necessary unless you are working in virtualenv. In my system the build used to work without this but it was failing in Travis CI, so added it to fix the CI builds. OTOH it did work without this on Circle CI.\nNext is provide this extensions to ext_modules argument to setup as shown below\nsetup( setup_requires=['pbr'], pbr=True, ext_modules=cythonize(extensions) ) And for the reference here is full setup.py after modifications.\n#!/usr/bin/env python from setuptools import setup from setuptools.extension import Extension from Cython.Build import cythonize import numpy extensions = [ Extension( \"indictrans._decode.beamsearch\", [ \"indictrans/_decode/beamsearch.pyx\" ], include_dirs=[numpy.get_include()] ), Extension( \"indictrans._decode.viterbi\", [ \"indictrans/_decode/viterbi.pyx\" ], include_dirs=[numpy.get_include()] ) ] setup( setup_requires=['pbr'], pbr=True, ext_modules=cythonize(extensions) ) So now we can build the extensions (shared library) using following command.\npython setup.py build_ext Another challenge I faced was missing extension when running test. We use pbr in above project and testrepository with subunit for running tests. Looks like it does not build extensions by default so I modified the Makefile to build the extension in place before running test. The travis target of my Makefile is as follows.\ntravis: [ ! -d .testrepository ] || \\ find .testrepository -name \"times.dbm*\" -delete python setup.py build_ext -i python setup.py test --coverage \\ --coverage-package-name=indictrans flake8 --max-complexity 10 indictrans I had to build the extension in place using -i switch. This is because other wise the tests won’t find the indictrans._decode.beamsearch and indictrans._decode.viterbi modules. What basically -i switch does is after building shared library symlinks it to the module directory, in ourcase indictrans._decode\nThe test for existence of .testrepository folder is over come this bug in testrepository which results in test failure when running tests using tox.\n","wordCount":"491","inLanguage":"en","datePublished":"2016-06-26T19:54:00+05:30","dateModified":"2016-06-26T19:54:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/cython_setuptools.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Integrating Cython extension with setuptools and unit testing</h1><div class=post-meta><span title=2016-06-26T19:54:00+05:30>June 26, 2016</span>&nbsp;·&nbsp;<span>3 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><div class="post-content md-content"><p>I was reviewing changes for <a href=https://github.com/libindic/indic-trans>indic-trans</a> as part of GSoC 2016. The module is an improvisation for our original transliteration module which was doing its job by substitution.</p><p>This new module uses machine learning of some sort and utilizes <em>Cython</em>, <em>numpy</em> and <em>scipy</em>. Student had kept pre-compiled shared library in the git tree to make sure it builds and passes the test. But this was not correct way. I started looking at way to build these files and remove it from the code base.</p><p>There is a <a href=http://docs.cython.org/src/quickstart/build.html>cython documentation</a> for distutils but none for setuptools. Probably it is similar to other Python extension integration into setuptools, but this was first time for me so after a bit of searching and trial and error below is what I did.</p><p>We need to use <span class=title-ref>Extensions</span> class from setuptools and give it path to modules we want to build. In my case <span class=title-ref>beamsearch</span> and <span class=title-ref>viterbi</span> are 2 modules. So I added following lines to setup.py</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=kn>from</span> <span class=nn>setuptools.extension</span> <span class=kn>import</span> <span class=n>Extension</span>
+</span></span><span class=line><span class=cl><span class=kn>from</span> <span class=nn>Cython.Build</span> <span class=kn>import</span> <span class=n>cythonize</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=n>extensions</span> <span class=o>=</span> <span class=p>[</span>
+</span></span><span class=line><span class=cl> <span class=n>Extension</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>     <span class=s2>&#34;indictrans._decode.beamsearch&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>     <span class=p>[</span>
+</span></span><span class=line><span class=cl>         <span class=s2>&#34;indictrans/_decode/beamsearch.pyx&#34;</span>
+</span></span><span class=line><span class=cl>     <span class=p>],</span>
+</span></span><span class=line><span class=cl>     <span class=n>include_dirs</span><span class=o>=</span><span class=p>[</span><span class=n>numpy</span><span class=o>.</span><span class=n>get_include</span><span class=p>()]</span>
+</span></span><span class=line><span class=cl> <span class=p>),</span>
+</span></span><span class=line><span class=cl> <span class=n>Extension</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>     <span class=s2>&#34;indictrans._decode.viterbi&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>     <span class=p>[</span>
+</span></span><span class=line><span class=cl>         <span class=s2>&#34;indictrans/_decode/viterbi.pyx&#34;</span>
+</span></span><span class=line><span class=cl>     <span class=p>],</span>
+</span></span><span class=line><span class=cl>     <span class=n>include_dirs</span><span class=o>=</span><span class=p>[</span><span class=n>numpy</span><span class=o>.</span><span class=n>get_include</span><span class=p>()]</span>
+</span></span><span class=line><span class=cl> <span class=p>)</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=p>]</span>
+</span></span></code></pre></div><p>First argument to <span class=title-ref>Extensions</span> is the module name and second argument is a list of files to be used in building the module. The additional <span class=title-ref>inculde_dirs</span> argument is not normally necessary unless you are working in virtualenv. In my system the build used to work without this but it was failing in Travis CI, so added it to fix the CI builds. OTOH it did work without this on Circle CI.</p><p>Next is provide this <span class=title-ref>extensions</span> to <span class=title-ref>ext_modules</span> argument to <span class=title-ref>setup</span> as shown below</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=n>setup</span><span class=p>(</span>
+</span></span><span class=line><span class=cl> <span class=n>setup_requires</span><span class=o>=</span><span class=p>[</span><span class=s1>&#39;pbr&#39;</span><span class=p>],</span>
+</span></span><span class=line><span class=cl> <span class=n>pbr</span><span class=o>=</span><span class=kc>True</span><span class=p>,</span>
+</span></span><span class=line><span class=cl> <span class=n>ext_modules</span><span class=o>=</span><span class=n>cythonize</span><span class=p>(</span><span class=n>extensions</span><span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=p>)</span>
+</span></span></code></pre></div><p>And for the reference here is full setup.py after modifications.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-python data-lang=python><span class=line><span class=cl><span class=ch>#!/usr/bin/env python</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=kn>from</span> <span class=nn>setuptools</span> <span class=kn>import</span> <span class=n>setup</span>
+</span></span><span class=line><span class=cl><span class=kn>from</span> <span class=nn>setuptools.extension</span> <span class=kn>import</span> <span class=n>Extension</span>
+</span></span><span class=line><span class=cl><span class=kn>from</span> <span class=nn>Cython.Build</span> <span class=kn>import</span> <span class=n>cythonize</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=kn>import</span> <span class=nn>numpy</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=n>extensions</span> <span class=o>=</span> <span class=p>[</span>
+</span></span><span class=line><span class=cl>  <span class=n>Extension</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>     <span class=s2>&#34;indictrans._decode.beamsearch&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>     <span class=p>[</span>
+</span></span><span class=line><span class=cl>         <span class=s2>&#34;indictrans/_decode/beamsearch.pyx&#34;</span>
+</span></span><span class=line><span class=cl>     <span class=p>],</span>
+</span></span><span class=line><span class=cl>     <span class=n>include_dirs</span><span class=o>=</span><span class=p>[</span><span class=n>numpy</span><span class=o>.</span><span class=n>get_include</span><span class=p>()]</span>
+</span></span><span class=line><span class=cl>  <span class=p>),</span>
+</span></span><span class=line><span class=cl>  <span class=n>Extension</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>     <span class=s2>&#34;indictrans._decode.viterbi&#34;</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>     <span class=p>[</span>
+</span></span><span class=line><span class=cl>         <span class=s2>&#34;indictrans/_decode/viterbi.pyx&#34;</span>
+</span></span><span class=line><span class=cl>     <span class=p>],</span>
+</span></span><span class=line><span class=cl>     <span class=n>include_dirs</span><span class=o>=</span><span class=p>[</span><span class=n>numpy</span><span class=o>.</span><span class=n>get_include</span><span class=p>()]</span>
+</span></span><span class=line><span class=cl>  <span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=p>]</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=n>setup</span><span class=p>(</span>
+</span></span><span class=line><span class=cl>  <span class=n>setup_requires</span><span class=o>=</span><span class=p>[</span><span class=s1>&#39;pbr&#39;</span><span class=p>],</span>
+</span></span><span class=line><span class=cl>  <span class=n>pbr</span><span class=o>=</span><span class=kc>True</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>  <span class=n>ext_modules</span><span class=o>=</span><span class=n>cythonize</span><span class=p>(</span><span class=n>extensions</span><span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=p>)</span>
+</span></span></code></pre></div><p>So now we can build the extensions (shared library) using following command.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-shell data-lang=shell><span class=line><span class=cl>python setup.py build_ext
+</span></span></code></pre></div><p>Another challenge I faced was missing extension when running test. We use pbr in above project and testrepository with subunit for running tests. Looks like it does not build extensions by default so I modified the Makefile to build the extension in place before running test. The <span class=title-ref>travis</span> target of my Makefile is as follows.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-make data-lang=make><span class=line><span class=cl><span class=nf>travis</span><span class=o>:</span>
+</span></span><span class=line><span class=cl> <span class=o>[</span> ! -d .testrepository <span class=o>]</span> <span class=o>||</span> <span class=se>\
+</span></span></span><span class=line><span class=cl>     find .testrepository -name <span class=s2>&#34;times.dbm*&#34;</span> -delete
+</span></span><span class=line><span class=cl> python setup.py build_ext -i
+</span></span><span class=line><span class=cl> python setup.py <span class=nb>test</span> --coverage <span class=se>\
+</span></span></span><span class=line><span class=cl>     --coverage-package-name<span class=o>=</span>indictrans
+</span></span><span class=line><span class=cl> flake8 --max-complexity <span class=m>10</span> indictrans
+</span></span></code></pre></div><p>I had to build the extension in place using <span class=title-ref>-i</span> switch. This is because other wise the tests won&rsquo;t find the <span class=title-ref>indictrans._decode.beamsearch</span> and <span class=title-ref>indictrans._decode.viterbi modules</span>. What basically <span class=title-ref>-i</span> switch does is after building shared library symlinks it to the module directory, in ourcase <span class=title-ref>indictrans._decode</span></p><p>The test for existence of .testrepository folder is over come <a href=https://bugs.launchpad.net/testrepository/+bug/1229445>this bug</a> in testrepository which results in test failure when running tests using <span class=title-ref>tox</span>.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/python.html>Python</a></li><li><a href=https://copyninja.in/tags/cython.html>Cython</a></li><li><a href=https://copyninja.in/tags/setuptools.html>Setuptools</a></li><li><a href=https://copyninja.in/tags/pbr.html>Pbr</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/approx_to_acng.html><span class=title>« Prev</span>
+<span>Switching from approx to apt-cacher-ng</span>
+</a><a class=next href=https://copyninja.in/blog/systemd-networkd-networking.html><span class=title>Next »</span>
+<span>Managing Virtual Network Devices with systemd-networkd</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

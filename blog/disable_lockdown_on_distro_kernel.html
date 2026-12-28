@@ -1,100 +1,13 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Disabling Lockdown Mode with Secure Boot on Distro Kernel </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="debian" />
-    <meta name="tags" content="systemd" />
-    <meta name="tags" content="secureboot" />
-    <meta name="tags" content="lockdown" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/disable_lockdown_on_distro_kernel.html">Disabling Lockdown Mode with Secure Boot on Distro Kernel</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Sep 26, 2024
- By copyninja
- under devops
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>In my <a class="reference external" href="https://copyninja.in/blog/enable_secureboot_ukify.html">previous post</a>,
-I mentioned that Lockdown mode is activated when Secure Boot is enabled. One way
-to override this was to use a self-compiled upstream kernel. However, sometimes
-we might want to use the distribution kernel itself. This post explains how to
-disable lockdown mode while keeping Secure Boot enabled with a distribution
-kernel.</p>
-<div class="section" id="understanding-secure-boot-detection">
-<h2>Understanding Secure Boot Detection</h2>
-<p>To begin, we need to understand how the kernel detects if Secure Boot is
-enabled. This is done by the <em>efi_get_secureboot</em> function, as shown in the
-image below:</p>
-<img alt="Secure Boot status check" class="align-center" src="https://copyninja.in/images/secureboot_code.png" />
-</div>
-<div class="section" id="disabling-kernel-lockdown">
-<h2>Disabling Kernel Lockdown</h2>
-<p>The kernel code uses the value of MokSBStateRT to identify the Secure Boot state,
-assuming that Secure Boot can only be enabled via shim. This assumption holds true
-when using the Microsoft certificate for signature validation (as Microsoft currently
-only signs shim). However, if we're using our own keys, we don't need shim and can
-sign the bootloader ourselves. In this case, the Secure Boot state of the system
-doesn't need to be tied to the MokSBStateRT variable.</p>
-<p>To disable kernel lockdown, we need to set the UEFI runtime variable
-<em>MokSBStateRT</em>. This essentially tricks the kernel into thinking Secure Boot is
-disabled when it's actually enabled. This is achieved using a UEFI
-<em>initializing</em> driver.</p>
-<p>The code for this was written by an anonymous colleague who also assisted me
-with various configuration guidance for setting up UKI and Secure Boot on my
-system. The code is available <a class="reference external" href="https://codeberg.org/scarletstorm/lockdown-disable/src/branch/main">here</a>.</p>
-</div>
-<div class="section" id="implementation">
-<h2>Implementation</h2>
-<p>Detailed instructions for compiling and deploying the code are provided in the
-repository, so I won't repeat them here.</p>
-</div>
-<div class="section" id="results">
-<h2>Results</h2>
-<p>I've tested this method with the default distribution kernel on my Debian
-unstable system, and it successfully disables lockdown while maintaining Secure
-Boot integrity. See the screenshot below for confirmation:</p>
-<img alt="Distribution kernel lockdown disabled" class="align-center" src="https://copyninja.in/images/distro_kernel_lockdown.png" />
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      debian, 
-      lockdown, 
-      secureboot, 
-      systemd, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Disabling Lockdown Mode with Secure Boot on Distro Kernel | Random Ramblings</title><meta name=description content="This post discusses a method to disable kernel lockdown mode on a distribution kernel when Secure Boot is enabled."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/disable_lockdown_on_distro_kernel.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/disable_lockdown_on_distro_kernel.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/disable_lockdown_on_distro_kernel.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Disabling Lockdown Mode with Secure Boot on Distro Kernel"><meta property="og:description" content="This post discusses a method to disable kernel lockdown mode on a distribution kernel when Secure Boot is enabled."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2024-09-26T22:13:00+05:30"><meta property="article:modified_time" content="2024-09-26T22:13:00+05:30"><meta property="article:tag" content="Debian"><meta property="article:tag" content="Systemd"><meta property="article:tag" content="Secureboot"><meta property="article:tag" content="Lockdown"><meta name=twitter:card content="summary"><meta name=twitter:title content="Disabling Lockdown Mode with Secure Boot on Distro Kernel"><meta name=twitter:description content="This post discusses a method to disable kernel lockdown mode on a distribution kernel when Secure Boot is enabled."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Disabling Lockdown Mode with Secure Boot on Distro Kernel","item":"https://copyninja.in/blog/disable_lockdown_on_distro_kernel.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Disabling Lockdown Mode with Secure Boot on Distro Kernel","name":"Disabling Lockdown Mode with Secure Boot on Distro Kernel","description":"This post discusses a method to disable kernel lockdown mode on a distribution kernel when Secure Boot is enabled.","keywords":["debian","systemd","secureboot","lockdown"],"articleBody":"In my previous post, I mentioned that Lockdown mode is activated when Secure Boot is enabled. One way to override this was to use a self-compiled upstream kernel. However, sometimes we might want to use the distribution kernel itself. This post explains how to disable lockdown mode while keeping Secure Boot enabled with a distribution kernel.\nUnderstanding Secure Boot Detection To begin, we need to understand how the kernel detects if Secure Boot is enabled. This is done by the efi_get_secureboot function, as shown in the image below:\nDisabling Kernel Lockdown The kernel code uses the value of MokSBStateRT to identify the Secure Boot state, assuming that Secure Boot can only be enabled via shim. This assumption holds true when using the Microsoft certificate for signature validation (as Microsoft currently only signs shim). However, if we’re using our own keys, we don’t need shim and can sign the bootloader ourselves. In this case, the Secure Boot state of the system doesn’t need to be tied to the MokSBStateRT variable.\nTo disable kernel lockdown, we need to set the UEFI runtime variable MokSBStateRT. This essentially tricks the kernel into thinking Secure Boot is disabled when it’s actually enabled. This is achieved using a UEFI initializing driver.\nThe code for this was written by an anonymous colleague who also assisted me with various configuration guidance for setting up UKI and Secure Boot on my system. The code is available here.\nImplementation Detailed instructions for compiling and deploying the code are provided in the repository, so I won’t repeat them here.\nResults I’ve tested this method with the default distribution kernel on my Debian unstable system, and it successfully disables lockdown while maintaining Secure Boot integrity. See the screenshot below for confirmation:\n","wordCount":"289","inLanguage":"en","datePublished":"2024-09-26T22:13:00+05:30","dateModified":"2024-09-26T22:13:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/disable_lockdown_on_distro_kernel.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Disabling Lockdown Mode with Secure Boot on Distro Kernel</h1><div class=post-meta><span title=2024-09-26T22:13:00+05:30>September 26, 2024</span>&nbsp;·&nbsp;<span>2 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#understanding-secure-boot-detection aria-label="Understanding Secure Boot Detection">Understanding Secure Boot Detection</a></li><li><a href=#disabling-kernel-lockdown aria-label="Disabling Kernel Lockdown">Disabling Kernel Lockdown</a></li><li><a href=#implementation aria-label=Implementation>Implementation</a></li><li><a href=#results aria-label=Results>Results</a></li></ul></div></details><div class="post-content md-content"><p>In my <a href=https://copyninja.in/blog/enable_secureboot_ukify.html>previous post</a>, I mentioned that Lockdown mode is activated when Secure Boot is enabled. One way to override this was to use a self-compiled upstream kernel. However, sometimes we might want to use the distribution kernel itself. This post explains how to disable lockdown mode while keeping Secure Boot enabled with a distribution kernel.</p><h1 id=understanding-secure-boot-detection>Understanding Secure Boot Detection<a hidden class=anchor aria-hidden=true href=#understanding-secure-boot-detection>#</a></h1><p>To begin, we need to understand how the kernel detects if Secure Boot is enabled. This is done by the <em>efi_get_secureboot</em> function, as shown in the image below:</p><img src=/images/secureboot_code.png class=align-center alt="Secure Boot status check"><h1 id=disabling-kernel-lockdown>Disabling Kernel Lockdown<a hidden class=anchor aria-hidden=true href=#disabling-kernel-lockdown>#</a></h1><p>The kernel code uses the value of MokSBStateRT to identify the Secure Boot state, assuming that Secure Boot can only be enabled via shim. This assumption holds true when using the Microsoft certificate for signature validation (as Microsoft currently only signs shim). However, if we&rsquo;re using our own keys, we don&rsquo;t need shim and can sign the bootloader ourselves. In this case, the Secure Boot state of the system doesn&rsquo;t need to be tied to the MokSBStateRT variable.</p><p>To disable kernel lockdown, we need to set the UEFI runtime variable <em>MokSBStateRT</em>. This essentially tricks the kernel into thinking Secure Boot is disabled when it&rsquo;s actually enabled. This is achieved using a UEFI <em>initializing</em> driver.</p><p>The code for this was written by an anonymous colleague who also assisted me with various configuration guidance for setting up UKI and Secure Boot on my system. The code is available <a href=https://codeberg.org/scarletstorm/lockdown-disable/src/branch/main>here</a>.</p><h1 id=implementation>Implementation<a hidden class=anchor aria-hidden=true href=#implementation>#</a></h1><p>Detailed instructions for compiling and deploying the code are provided in the repository, so I won&rsquo;t repeat them here.</p><h1 id=results>Results<a hidden class=anchor aria-hidden=true href=#results>#</a></h1><p>I&rsquo;ve tested this method with the default distribution kernel on my Debian unstable system, and it successfully disables lockdown while maintaining Secure Boot integrity. See the screenshot below for confirmation:</p><img src=/images/distro_kernel_lockdown.png class=align-center alt="Distribution kernel lockdown disabled"></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/debian.html>Debian</a></li><li><a href=https://copyninja.in/tags/systemd.html>Systemd</a></li><li><a href=https://copyninja.in/tags/secureboot.html>Secureboot</a></li><li><a href=https://copyninja.in/tags/lockdown.html>Lockdown</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/sign_systemd_boot_trigger.html><span class=title>« Prev</span>
+<span>Signing the systemd-boot on Upgrade Using Dpkg Triggers</span>
+</a><a class=next href=https://copyninja.in/blog/enable_secureboot_ukify.html><span class=title>Next »</span>
+<span>Note to Self: Enabling Secure Boot with UKI on Debian</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

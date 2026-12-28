@@ -1,367 +1,203 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Working around type system of Go with unsafe </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="golang" />
-    <meta name="tags" content="go" />
-    <meta name="tags" content="programming" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/workaround-gotypesystems.html">Working around type system of Go with unsafe</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Mar 12, 2014
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>Go language has a strong type system unlike C, and some times this
-will be head ache when we want to interact with C data types with Cgo
-or just to convert a Go type to lets say byte slice. I recently faced
-the same problem and after poking around things, I learned the Go
-provides <em>unsafe</em> package which can be used to work around the Go's
-type system.</p>
-<div class="section" id="problem">
-<h2>Problem</h2>
-<p>Recently I started using <em>Cgo</em> to use some C library I had to write
-some tools for development and testing. The reason I chose <em>Go</em> for
-this was prototyping and writing some quick tools is much easier in Go
-than done in C.</p>
-<p>The C library had some function which takes pointer to array types and
-fills it with some values. The problem I was facing here was how to
-create a C array in Go. Go does have array but its largely used as
-internal representation for much efficient type called <em>slice</em> and I
-can't directly cast a byte slice into an C array.</p>
-<p>Second problem I had was I had to store arbitrary Go types like float
-(float32,float64) and int (int32, int64) etc. into C array.</p>
-<p>So in brief, the problems that needed to solve are</p>
-<ol class="arabic simple">
-<li>Find a way to convert byte slice from Go into C array and vice
-versa.</li>
-<li>Find a way to convert and store Go types into a C array.</li>
-</ol>
-</div>
-<div class="section" id="solution">
-<h2>Solution</h2>
-<p>Basically C array are sequence of memory location which can be
-statically or dynamically allocated. In <em>Cgo</em> its possible to access C
-standard library functions for memory allocation, so why not use
-it. The memory allocation function then returns the pointer to
-starting of allocated memory, we can use this pointer to write Go's
-bytes into the memory location and bytes from memory location into
-Go's slice.</p>
-<p>The pointer returned by C allocation functions are not directly usable
-for memory dereferencing in Go, here is where <em>unsafe</em> package kicks
-in. We will cast the return of C allocation function as
-<em>unsafe.Pointer</em> type and from the documentation of unsafe package,</p>
-<blockquote>
-<ol class="arabic simple">
-<li>A pointer value of any type can be converted to a Pointer.</li>
-<li>A Pointer can be converted to a pointer value of any type.</li>
-<li>A uintptr can be converted to a Pointer.</li>
-<li>A Pointer can be converted to a uintptr.</li>
-</ol>
-</blockquote>
-<p>So we can then cast unsafe.Pointer to <em>uintptr</em> which is the Go type
-which is large enough to hold any memory address in Go and can be used
-for pointer arithmetic just like we do in C (of course with some more
-castings).</p>
-<p>Below I'm pasting a simplified code in C which I wrote for this
-post.</p>
-<div class="highlight"><pre><span></span><span class="cp">#ifndef __BYTETEST_H__</span>
-<span class="cp">#define __BYTETEST_H__</span>
-
-<span class="k">typedef</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">UBYTE</span><span class="p">;</span>
-
-<span class="k">extern</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ArrayReadFunc</span><span class="p">(</span><span class="n">UBYTE</span><span class="w"> </span><span class="o">*</span><span class="n">arrayout</span><span class="p">);</span>
-<span class="k">extern</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ArrayWriteFunc</span><span class="p">(</span><span class="n">UBYTE</span><span class="w"> </span><span class="o">*</span><span class="n">arrayin</span><span class="p">);</span>
-
-<span class="cp">#endif</span>
-</pre></div>
-<div class="highlight"><pre><span></span><span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;bytetest.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string.h&gt;</span>
-
-<span class="kt">void</span><span class="w"> </span><span class="nf">ArrayReadFunc</span><span class="p">(</span><span class="n">UBYTE</span><span class="w"> </span><span class="o">*</span><span class="n">arrayout</span><span class="p">)</span>
-<span class="p">{</span>
-<span class="w">     </span><span class="n">UBYTE</span><span class="w"> </span><span class="n">array</span><span class="p">[</span><span class="mi">20</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span>
-<span class="w">                        </span><span class="mi">11</span><span class="p">,</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span><span class="w"> </span><span class="mi">13</span><span class="p">,</span><span class="w"> </span><span class="mi">14</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="mi">17</span><span class="p">,</span>
-<span class="w">                        </span><span class="mi">18</span><span class="p">,</span><span class="w"> </span><span class="mi">19</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">};</span>
-<span class="w">     </span><span class="n">memcpy</span><span class="p">(</span><span class="n">arrayout</span><span class="p">,</span><span class="w"> </span><span class="n">array</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
-<span class="p">}</span>
-
-<span class="kt">void</span><span class="w"> </span><span class="nf">ArrayWriteFunc</span><span class="p">(</span><span class="n">UBYTE</span><span class="w"> </span><span class="o">*</span><span class="n">arrayin</span><span class="p">)</span>
-<span class="p">{</span>
-<span class="w">     </span><span class="n">UBYTE</span><span class="w"> </span><span class="n">array</span><span class="p">[</span><span class="mi">20</span><span class="p">];</span>
-
-<span class="w">     </span><span class="n">memcpy</span><span class="p">(</span><span class="n">array</span><span class="p">,</span><span class="w"> </span><span class="n">arrayin</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">);</span>
-
-<span class="w">     </span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;Byte slice array received from Go:</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">);</span>
-<span class="w">     </span><span class="k">for</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">++</span><span class="p">){</span>
-<span class="w">             </span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;%d &quot;</span><span class="p">,</span><span class="w"> </span><span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
-<span class="w">     </span><span class="p">}</span>
-
-<span class="w">     </span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">);</span>
-<span class="p">}</span>
-</pre></div>
-<p>Functions are written just for this post and they don't really do
-anything. As you can see <cite>ArrayReadFunc</cite> takes a pointer to array and
-fills it with content of another array using <cite>memcpy</cite>. Function
-<cite>ArrayWriteFunc</cite> on other hand takes pointer to array and copies its
-content to internal array. I've added print logic to <cite>ArrayWriteFunc</cite>
-just to show that values passed from <em>Go</em> are making it here.</p>
-<p>Below is the Go code which uses the above C files passes byte slice to
-get value out of C code and array made of byte slice to C function to
-send values in.</p>
-<div class="highlight"><pre><span></span><span class="kn">package</span><span class="w"> </span><span class="nx">main</span>
-
-<span class="cm">/*</span>
-<span class="cm">#cgo CFLAGS: -std=c99</span>
-
-<span class="cm">#include &quot;bytetest.h&quot;</span>
-<span class="cm">#include &lt;stdlib.h&gt;</span>
-<span class="cm">*/</span>
-<span class="kn">import</span><span class="w"> </span><span class="s">&quot;C&quot;</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="p">(</span>
-<span class="w">     </span><span class="s">&quot;fmt&quot;</span>
-<span class="w">     </span><span class="s">&quot;unsafe&quot;</span>
-<span class="p">)</span>
-
-<span class="kd">func</span><span class="w"> </span><span class="nx">ReadArray</span><span class="p">()</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="w"> </span><span class="p">{</span>
-<span class="w">       </span><span class="kd">var</span><span class="w"> </span><span class="nx">outArray</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="w"> </span><span class="p">(</span><span class="nx">C</span><span class="p">.</span><span class="nx">calloc</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span><span class="mi">1</span><span class="p">))</span>
-<span class="w">       </span><span class="nx">C</span><span class="p">.</span><span class="nx">ArrayReadFunc</span><span class="p">((</span><span class="o">*</span><span class="nx">C</span><span class="p">.</span><span class="nx">UBYTE</span><span class="p">)(</span><span class="nx">outArray</span><span class="p">))</span>
-
-<span class="w">       </span><span class="k">return</span><span class="w"> </span><span class="nx">outArray</span>
-<span class="p">}</span>
-
-<span class="kd">func</span><span class="w"> </span><span class="nx">WriteArray</span><span class="p">(</span><span class="nx">inArray</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">       </span><span class="nx">C</span><span class="p">.</span><span class="nx">ArrayWriteFunc</span><span class="p">((</span><span class="o">*</span><span class="nx">C</span><span class="p">.</span><span class="nx">UBYTE</span><span class="p">)(</span><span class="nx">inArray</span><span class="p">))</span>
-<span class="p">}</span>
-
-<span class="kd">func</span><span class="w"> </span><span class="nx">CArrayToByteSlice</span><span class="p">(</span><span class="nx">array</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">,</span><span class="w"> </span><span class="nx">size</span><span class="w"> </span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="w"> </span><span class="p">{</span>
-<span class="w">       </span><span class="kd">var</span><span class="w"> </span><span class="nx">arrayptr</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">uintptr</span><span class="p">(</span><span class="nx">array</span><span class="p">)</span>
-<span class="w">       </span><span class="kd">var</span><span class="w"> </span><span class="nx">byteSlice</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">make</span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="nx">size</span><span class="p">)</span>
-
-<span class="w">       </span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">byteSlice</span><span class="p">);</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="p">{</span>
-<span class="w">               </span><span class="nx">byteSlice</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">byte</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="o">*</span><span class="nx">C</span><span class="p">.</span><span class="nx">UBYTE</span><span class="p">)(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="nx">arrayptr</span><span class="p">)))</span>
-<span class="w">               </span><span class="nx">arrayptr</span><span class="w"> </span><span class="o">++</span>
-<span class="w">       </span><span class="p">}</span>
-
-<span class="w">       </span><span class="k">return</span><span class="w"> </span><span class="nx">byteSlice</span>
-<span class="p">}</span>
-
-<span class="kd">func</span><span class="w"> </span><span class="nx">ByteSliceToCArray</span><span class="w"> </span><span class="p">(</span><span class="nx">byteSlice</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="p">)</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="w"> </span><span class="p">{</span>
-<span class="w">       </span><span class="kd">var</span><span class="w"> </span><span class="nx">array</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="nx">C</span><span class="p">.</span><span class="nx">calloc</span><span class="p">(</span><span class="nx">C</span><span class="p">.</span><span class="nx">size_t</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="nx">byteSlice</span><span class="p">)),</span><span class="w"> </span><span class="mi">1</span><span class="p">))</span>
-<span class="w">       </span><span class="kd">var</span><span class="w"> </span><span class="nx">arrayptr</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">uintptr</span><span class="p">(</span><span class="nx">array</span><span class="p">)</span>
-
-<span class="w">       </span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">byteSlice</span><span class="p">);</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="p">{</span>
-<span class="w">              </span><span class="o">*</span><span class="p">(</span><span class="o">*</span><span class="nx">C</span><span class="p">.</span><span class="nx">UBYTE</span><span class="p">)(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="nx">arrayptr</span><span class="p">))</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">C</span><span class="p">.</span><span class="nx">UBYTE</span><span class="p">(</span><span class="nx">byteSlice</span><span class="p">[</span><span class="nx">i</span><span class="p">])</span>
-<span class="w">              </span><span class="nx">arrayptr</span><span class="w"> </span><span class="o">++</span>
-<span class="w">       </span><span class="p">}</span>
-
-<span class="w">       </span><span class="k">return</span><span class="w"> </span><span class="nx">array</span>
-<span class="p">}</span>
-
-<span class="kd">func</span><span class="w"> </span><span class="nx">main</span><span class="p">(){</span>
-<span class="w">        </span><span class="nx">carray</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">ReadArray</span><span class="p">()</span>
-<span class="w">        </span><span class="k">defer</span><span class="w"> </span><span class="nx">C</span><span class="p">.</span><span class="nx">free</span><span class="p">(</span><span class="nx">carray</span><span class="p">)</span>
-
-<span class="w">        </span><span class="nx">carraybytes</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">CArrayToByteSlice</span><span class="p">(</span><span class="nx">carray</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">)</span>
-
-<span class="w">        </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;C array converted to byte slice:&quot;</span><span class="p">)</span>
-<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">carraybytes</span><span class="p">);</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="p">{</span>
-<span class="w">                </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;%d &quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">carraybytes</span><span class="p">[</span><span class="nx">i</span><span class="p">])</span>
-<span class="w">        </span><span class="p">}</span>
-
-<span class="w">        </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">()</span>
-
-<span class="w">        </span><span class="nx">gobytes</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="p">{</span><span class="mi">21</span><span class="p">,</span><span class="w"> </span><span class="mi">22</span><span class="p">,</span><span class="w"> </span><span class="mi">23</span><span class="p">,</span><span class="w"> </span><span class="mi">24</span><span class="p">,</span><span class="w"> </span><span class="mi">25</span><span class="p">,</span><span class="w"> </span><span class="mi">26</span><span class="p">,</span><span class="w"> </span><span class="mi">27</span><span class="p">,</span><span class="w"> </span><span class="mi">28</span><span class="p">,</span><span class="w"> </span><span class="mi">29</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span>
-<span class="w">                </span><span class="mi">31</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">,</span><span class="w"> </span><span class="mi">33</span><span class="p">,</span><span class="w"> </span><span class="mi">34</span><span class="p">,</span><span class="w"> </span><span class="mi">35</span><span class="p">,</span><span class="w"> </span><span class="mi">36</span><span class="p">,</span><span class="w"> </span><span class="mi">37</span><span class="p">,</span><span class="w"> </span><span class="mi">38</span><span class="p">,</span><span class="w"> </span><span class="mi">39</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">}</span>
-<span class="w">        </span><span class="nx">gobytesarray</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">ByteSliceToCArray</span><span class="p">(</span><span class="nx">gobytes</span><span class="p">)</span>
-<span class="w">        </span><span class="k">defer</span><span class="w"> </span><span class="nx">C</span><span class="p">.</span><span class="nx">free</span><span class="p">(</span><span class="nx">gobytesarray</span><span class="p">)</span>
-
-<span class="w">        </span><span class="nx">WriteArray</span><span class="p">(</span><span class="nx">gobytesarray</span><span class="p">)</span>
-<span class="p">}</span>
-</pre></div>
-<p>Functions <cite>ReadArray</cite> and <cite>WriteArray</cite> are just wrapper to the calls
-to C counter parts <cite>ArrayReadFunc</cite> and <cite>ArrayWriteFunc</cite>. <cite>ReadArray</cite>
-returns <cite>unsafe.Pointer</cite> which is allocated C array and should be
-freed by caller. <cite>WriteArray</cite> takes <cite>unsafe.Pointer</cite> which is pointing
-to memory location containing C array.</p>
-<p>Now the functions of interest are <cite>CArrayToByteSlice</cite> and
-<cite>ByteSliceToCArray</cite>. It should be pretty clear from the above code to
-understand what is happening in these functions. Still I will just put
-explain them briefly.</p>
-<p><cite>ByteSliceToCArray</cite> allocates a C array using <cite>calloc</cite> from C standard
-library. It then creates a <cite>uintptr</cite>, a pointer type in Go which is
-used to dereference the each memory location and store bytes from the
-input byte slice in them.</p>
-<p><cite>CArrayToByteSlice</cite> on other hands creates a <cite>uintptr</cite> type by casting
-input unsafe.Pointer type and then uses this pointer type to
-dereference values from memoy and store it in byte slice with suitable
-casting.</p>
-<p>So lets build the code and run it and see the output:</p>
-<pre class="literal-block">
-C array converted to byte slice:
-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Working around type system of Go with unsafe | Random Ramblings</title><meta name=description content="Working around Go type system and converting Go type to byte slice and interacting with C types in  using unsafe package."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/workaround-gotypesystems.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/workaround-gotypesystems.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/workaround-gotypesystems.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Working around type system of Go with unsafe"><meta property="og:description" content="Working around Go type system and converting Go type to byte slice and interacting with C types in  using unsafe package."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2014-03-12T22:22:00+05:30"><meta property="article:modified_time" content="2014-03-12T22:22:00+05:30"><meta property="article:tag" content="Golang"><meta property="article:tag" content="Go"><meta property="article:tag" content="Programming"><meta name=twitter:card content="summary"><meta name=twitter:title content="Working around type system of Go with unsafe"><meta name=twitter:description content="Working around Go type system and converting Go type to byte slice and interacting with C types in  using unsafe package."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Working around type system of Go with unsafe","item":"https://copyninja.in/blog/workaround-gotypesystems.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Working around type system of Go with unsafe","name":"Working around type system of Go with unsafe","description":"Working around Go type system and converting Go type to byte slice and interacting with C types in  using unsafe package.","keywords":["golang","go","programming"],"articleBody":"Go language has a strong type system unlike C, and some times this will be head ache when we want to interact with C data types with Cgo or just to convert a Go type to lets say byte slice. I recently faced the same problem and after poking around things, I learned the Go provides unsafe package which can be used to work around the Go’s type system.\nProblem Recently I started using Cgo to use some C library I had to write some tools for development and testing. The reason I chose Go for this was prototyping and writing some quick tools is much easier in Go than done in C.\nThe C library had some function which takes pointer to array types and fills it with some values. The problem I was facing here was how to create a C array in Go. Go does have array but its largely used as internal representation for much efficient type called slice and I can’t directly cast a byte slice into an C array.\nSecond problem I had was I had to store arbitrary Go types like float (float32,float64) and int (int32, int64) etc. into C array.\nSo in brief, the problems that needed to solve are\nFind a way to convert byte slice from Go into C array and vice versa. Find a way to convert and store Go types into a C array. Solution Basically C array are sequence of memory location which can be statically or dynamically allocated. In Cgo its possible to access C standard library functions for memory allocation, so why not use it. The memory allocation function then returns the pointer to starting of allocated memory, we can use this pointer to write Go’s bytes into the memory location and bytes from memory location into Go’s slice.\nThe pointer returned by C allocation functions are not directly usable for memory dereferencing in Go, here is where unsafe package kicks in. We will cast the return of C allocation function as unsafe.Pointer type and from the documentation of unsafe package,\nA pointer value of any type can be converted to a Pointer. A Pointer can be converted to a pointer value of any type. A uintptr can be converted to a Pointer. A Pointer can be converted to a uintptr. So we can then cast unsafe.Pointer to uintptr which is the Go type which is large enough to hold any memory address in Go and can be used for pointer arithmetic just like we do in C (of course with some more castings).\nBelow I’m pasting a simplified code in C which I wrote for this post.\n#ifndef __BYTETEST_H__ #define __BYTETEST_H__ typedef unsigned char UBYTE; extern void ArrayReadFunc(UBYTE *arrayout); extern void ArrayWriteFunc(UBYTE *arrayin); #endif #include \"bytetest.h\" #include \u003cstdio.h\u003e #include \u003cstring.h\u003e void ArrayReadFunc(UBYTE *arrayout) { UBYTE array[20] = {1, 2, 3, 4,5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}; memcpy(arrayout, array, 20); } void ArrayWriteFunc(UBYTE *arrayin) { UBYTE array[20]; memcpy(array, arrayin, 20); printf(\"Byte slice array received from Go:\\n\"); for(int i = 0; i \u003c 20; i ++){ printf(\"%d \", array[i]); } printf(\"\\n\"); } Functions are written just for this post and they don’t really do anything. As you can see ArrayReadFunc takes a pointer to array and fills it with content of another array using memcpy. Function ArrayWriteFunc on other hand takes pointer to array and copies its content to internal array. I’ve added print logic to ArrayWriteFunc just to show that values passed from Go are making it here.\nBelow is the Go code which uses the above C files passes byte slice to get value out of C code and array made of byte slice to C function to send values in.\npackage main /* #cgo CFLAGS: -std=c99 #include \"bytetest.h\" #include \u003cstdlib.h\u003e */ import \"C\" import ( \"fmt\" \"unsafe\" ) func ReadArray() unsafe.Pointer { var outArray = unsafe.Pointer (C.calloc(20,1)) C.ArrayReadFunc((*C.UBYTE)(outArray)) return outArray } func WriteArray(inArray unsafe.Pointer) { C.ArrayWriteFunc((*C.UBYTE)(inArray)) } func CArrayToByteSlice(array unsafe.Pointer, size int) []byte { var arrayptr = uintptr(array) var byteSlice = make([]byte, size) for i := 0; i \u003c len(byteSlice); i ++ { byteSlice[i] = byte(*(*C.UBYTE)(unsafe.Pointer(arrayptr))) arrayptr ++ } return byteSlice } func ByteSliceToCArray (byteSlice []byte) unsafe.Pointer { var array = unsafe.Pointer(C.calloc(C.size_t(len(byteSlice)), 1)) var arrayptr = uintptr(array) for i := 0; i \u003c len(byteSlice); i ++ { *(*C.UBYTE)(unsafe.Pointer(arrayptr)) = C.UBYTE(byteSlice[i]) arrayptr ++ } return array } func main(){ carray := ReadArray() defer C.free(carray) carraybytes := CArrayToByteSlice(carray, 20) fmt.Println(\"C array converted to byte slice:\") for i := 0; i \u003c len(carraybytes); i ++ { fmt.Printf(\"%d \", carraybytes[i]) } fmt.Println() gobytes := []byte{21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40} gobytesarray := ByteSliceToCArray(gobytes) defer C.free(gobytesarray) WriteArray(gobytesarray) } Functions ReadArray and WriteArray are just wrapper to the calls to C counter parts ArrayReadFunc and ArrayWriteFunc. ReadArray returns unsafe.Pointer which is allocated C array and should be freed by caller. WriteArray takes unsafe.Pointer which is pointing to memory location containing C array.\nNow the functions of interest are CArrayToByteSlice and ByteSliceToCArray. It should be pretty clear from the above code to understand what is happening in these functions. Still I will just put explain them briefly.\nByteSliceToCArray allocates a C array using calloc from C standard library. It then creates a uintptr, a pointer type in Go which is used to dereference the each memory location and store bytes from the input byte slice in them.\nCArrayToByteSlice on other hands creates a uintptr type by casting input unsafe.Pointer type and then uses this pointer type to dereference values from memoy and store it in byte slice with suitable casting.\nSo lets build the code and run it and see the output:\nC array converted to byte slice: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 Byte slice array received from Go: 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 So yes it actually works and values are moving across C and Go. This solves first problem in hand next is converting arbitrary Go types into byte slices.\nThere are many cases where we would like to convert an arbitrary Go types like (int, float) into bytes. One such use case I found was when writing a TCP client for communicating with a Server written using C speaking custom protocol. Here I’m just going to show how to convert types like float, int to byte slice, I’ve not tried converting structures but it is certainly possible.\nBelow is the function which can convert int32,float32 into byte slice it can also be extended for other types.\nfunc CopyValueToByte(value interface{}) []byte { var valptr uintptr var slice []byte switch t := value.(type) { case int32: i := value.(int32) valptr = uintptr(unsafe.Pointer(\u0026i)) slice = make([]byte, unsafe.Sizeof(i)) case float32: f := value.(float32) valptr = uintptr(unsafe.Pointer(\u0026f)) slice = make([]byte, unsafe.Sizeof(f)) default: fmt.Fprintf(os.Stderr,\"Unsupported type: %T\\n\", t) os.Exit(1) } for i := 0; i \u003c len(slice); i++ { slice[i] = byte(*(*byte)(unsafe.Pointer(valptr))) valptr++ } return slice } This function is generic which can take various types of value. First we will use Go’s type assertion to determine the type and creates a uintptr pointer for the value and allocates byte slice depending on the size of the value as calculated using unsafe.Sizeof. Later it uses the pointer to dereference value from memory location and copies each byte into byte slice. The idea used here is every type is represented as certain number of bytes in the memory. Below is the entire program.\npackage main import ( \"fmt\" \"unsafe\" \"os\" ) func CopyValueToByte(value interface{}) []byte { var valptr uintptr var slice []byte switch t := value.(type) { case int32: i := value.(int32) valptr = uintptr(unsafe.Pointer(\u0026i)) slice = make([]byte, unsafe.Sizeof(i)) case float32: f := value.(float32) valptr = uintptr(unsafe.Pointer(\u0026f)) slice = make([]byte, unsafe.Sizeof(f)) default: fmt.Fprintf(os.Stderr,\"Unsupported type: %T\\n\", t) os.Exit(1) } for i := 0; i \u003c len(slice); i++ { slice[i] = byte(*(*byte)(unsafe.Pointer(valptr))) valptr++ } return slice } func main() { a := float32(-10.3) floatbytes := CopyValueToByte(a) fmt.Println(\"Float value as byte slice:\") for i := 0; i \u003c len(floatbytes); i++ { fmt.Printf(\"%x \", floatbytes[i]) } fmt.Println() b := new(float32) bptr := uintptr(unsafe.Pointer(b)) for i := 0; i \u003c len(floatbytes); i++ { *(*byte)(unsafe.Pointer(bptr)) = floatbytes[i] bptr++ } fmt.Printf(\"Byte value copied to float var: %f\\n\", *b) } The above conversion can also be achieved using encoding/binary package provided by Go. But its been told to me that it makes things pretty slow.\nConclusion So goes unsafe.Pointer is really powerful thing which allows us to work around the Go’s type system but as package documentation says it should be used with care\nPS: I’m not really sure if its recommended to use allocation functions from C standard library, I will wait for expert gophers to comment on that.\n","wordCount":"1481","inLanguage":"en","datePublished":"2014-03-12T22:22:00+05:30","dateModified":"2014-03-12T22:22:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/workaround-gotypesystems.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Working around type system of Go with unsafe</h1><div class=post-meta><span title=2014-03-12T22:22:00+05:30>March 12, 2014</span>&nbsp;·&nbsp;<span>7 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#problem aria-label=Problem>Problem</a></li><li><a href=#solution aria-label=Solution>Solution</a></li><li><a href=#conclusion aria-label=Conclusion>Conclusion</a></li></ul></div></details><div class="post-content md-content"><p>Go language has a strong type system unlike C, and some times this will be head ache when we want to interact with C data types with Cgo or just to convert a Go type to lets say byte slice. I recently faced the same problem and after poking around things, I learned the Go provides <em>unsafe</em> package which can be used to work around the Go&rsquo;s type system.</p><h1 id=problem>Problem<a hidden class=anchor aria-hidden=true href=#problem>#</a></h1><p>Recently I started using <em>Cgo</em> to use some C library I had to write some tools for development and testing. The reason I chose <em>Go</em> for this was prototyping and writing some quick tools is much easier in Go than done in C.</p><p>The C library had some function which takes pointer to array types and fills it with some values. The problem I was facing here was how to create a C array in Go. Go does have array but its largely used as internal representation for much efficient type called <em>slice</em> and I can&rsquo;t directly cast a byte slice into an C array.</p><p>Second problem I had was I had to store arbitrary Go types like float (float32,float64) and int (int32, int64) etc. into C array.</p><p>So in brief, the problems that needed to solve are</p><ol><li>Find a way to convert byte slice from Go into C array and vice versa.</li><li>Find a way to convert and store Go types into a C array.</li></ol><h1 id=solution>Solution<a hidden class=anchor aria-hidden=true href=#solution>#</a></h1><p>Basically C array are sequence of memory location which can be statically or dynamically allocated. In <em>Cgo</em> its possible to access C standard library functions for memory allocation, so why not use it. The memory allocation function then returns the pointer to starting of allocated memory, we can use this pointer to write Go&rsquo;s bytes into the memory location and bytes from memory location into Go&rsquo;s slice.</p><p>The pointer returned by C allocation functions are not directly usable for memory dereferencing in Go, here is where <em>unsafe</em> package kicks in. We will cast the return of C allocation function as <em>unsafe.Pointer</em> type and from the documentation of unsafe package,</p><blockquote><ol><li>A pointer value of any type can be converted to a Pointer.</li><li>A Pointer can be converted to a pointer value of any type.</li><li>A uintptr can be converted to a Pointer.</li><li>A Pointer can be converted to a uintptr.</li></ol></blockquote><p>So we can then cast unsafe.Pointer to <em>uintptr</em> which is the Go type which is large enough to hold any memory address in Go and can be used for pointer arithmetic just like we do in C (of course with some more castings).</p><p>Below I&rsquo;m pasting a simplified code in C which I wrote for this post.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-C data-lang=C><span class=line><span class=cl><span class=cp>#ifndef __BYTETEST_H__
+</span></span></span><span class=line><span class=cl><span class=cp>#define __BYTETEST_H__
+</span></span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>typedef</span> <span class=kt>unsigned</span> <span class=kt>char</span> <span class=n>UBYTE</span><span class=p>;</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=k>extern</span> <span class=kt>void</span> <span class=nf>ArrayReadFunc</span><span class=p>(</span><span class=n>UBYTE</span> <span class=o>*</span><span class=n>arrayout</span><span class=p>);</span>
+</span></span><span class=line><span class=cl><span class=k>extern</span> <span class=kt>void</span> <span class=nf>ArrayWriteFunc</span><span class=p>(</span><span class=n>UBYTE</span> <span class=o>*</span><span class=n>arrayin</span><span class=p>);</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=cp>#endif
+</span></span></span></code></pre></div><div class=highlight><pre tabindex=0 class=chroma><code class=language-C data-lang=C><span class=line><span class=cl><span class=cp>#include</span> <span class=cpf>&#34;bytetest.h&#34;</span><span class=cp>
+</span></span></span><span class=line><span class=cl><span class=cp>#include</span> <span class=cpf>&lt;stdio.h&gt;</span><span class=cp>
+</span></span></span><span class=line><span class=cl><span class=cp>#include</span> <span class=cpf>&lt;string.h&gt;</span><span class=cp>
+</span></span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=kt>void</span> <span class=nf>ArrayReadFunc</span><span class=p>(</span><span class=n>UBYTE</span> <span class=o>*</span><span class=n>arrayout</span><span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=cl>     <span class=n>UBYTE</span> <span class=n>array</span><span class=p>[</span><span class=mi>20</span><span class=p>]</span> <span class=o>=</span> <span class=p>{</span><span class=mi>1</span><span class=p>,</span> <span class=mi>2</span><span class=p>,</span> <span class=mi>3</span><span class=p>,</span> <span class=mi>4</span><span class=p>,</span><span class=mi>5</span><span class=p>,</span> <span class=mi>6</span><span class=p>,</span> <span class=mi>7</span><span class=p>,</span> <span class=mi>8</span><span class=p>,</span> <span class=mi>9</span><span class=p>,</span> <span class=mi>10</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>            <span class=mi>11</span><span class=p>,</span> <span class=mi>12</span><span class=p>,</span> <span class=mi>13</span><span class=p>,</span> <span class=mi>14</span><span class=p>,</span> <span class=mi>15</span><span class=p>,</span> <span class=mi>16</span><span class=p>,</span> <span class=mi>17</span><span class=p>,</span>
+</span></span><span class=line><span class=cl>            <span class=mi>18</span><span class=p>,</span> <span class=mi>19</span><span class=p>,</span> <span class=mi>20</span><span class=p>};</span>
+</span></span><span class=line><span class=cl> <span class=nf>memcpy</span><span class=p>(</span><span class=n>arrayout</span><span class=p>,</span> <span class=n>array</span><span class=p>,</span> <span class=mi>20</span><span class=p>);</span>
+</span></span><span class=line><span class=cl><span class=p>}</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl><span class=kt>void</span> <span class=nf>ArrayWriteFunc</span><span class=p>(</span><span class=n>UBYTE</span> <span class=o>*</span><span class=n>arrayin</span><span class=p>)</span>
+</span></span><span class=line><span class=cl><span class=p>{</span>
+</span></span><span class=line><span class=cl> <span class=n>UBYTE</span> <span class=n>array</span><span class=p>[</span><span class=mi>20</span><span class=p>];</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl> <span class=nf>memcpy</span><span class=p>(</span><span class=n>array</span><span class=p>,</span> <span class=n>arrayin</span><span class=p>,</span> <span class=mi>20</span><span class=p>);</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl> <span class=nf>printf</span><span class=p>(</span><span class=s>&#34;Byte slice array received from Go:</span><span class=se>\n</span><span class=s>&#34;</span><span class=p>);</span>
+</span></span><span class=line><span class=cl> <span class=k>for</span><span class=p>(</span><span class=kt>int</span> <span class=n>i</span> <span class=o>=</span> <span class=mi>0</span><span class=p>;</span> <span class=n>i</span> <span class=o>&lt;</span> <span class=mi>20</span><span class=p>;</span> <span class=n>i</span> <span class=o>++</span><span class=p>){</span>
+</span></span><span class=line><span class=cl>     <span class=nf>printf</span><span class=p>(</span><span class=s>&#34;%d &#34;</span><span class=p>,</span> <span class=n>array</span><span class=p>[</span><span class=n>i</span><span class=p>]);</span>
+</span></span><span class=line><span class=cl> <span class=p>}</span>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl> <span class=nf>printf</span><span class=p>(</span><span class=s>&#34;</span><span class=se>\n</span><span class=s>&#34;</span><span class=p>);</span>
+</span></span><span class=line><span class=cl><span class=p>}</span>
+</span></span></code></pre></div><p>Functions are written just for this post and they don&rsquo;t really do anything. As you can see <span class=title-ref>ArrayReadFunc</span> takes a pointer to array and fills it with content of another array using <span class=title-ref>memcpy</span>. Function <span class=title-ref>ArrayWriteFunc</span> on other hand takes pointer to array and copies its content to internal array. I&rsquo;ve added print logic to <span class=title-ref>ArrayWriteFunc</span> just to show that values passed from <em>Go</em> are making it here.</p><p>Below is the Go code which uses the above C files passes byte slice to get value out of C code and array made of byte slice to C function to send values in.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-go data-lang=go><span class=line><span class=cl><span class=kn>package</span><span class=w> </span><span class=nx>main</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=cm>/*
+</span></span></span><span class=line><span class=cl><span class=cm>#cgo CFLAGS: -std=c99
+</span></span></span><span class=line><span class=cl><span class=cm>
+</span></span></span><span class=line><span class=cl><span class=cm>#include &#34;bytetest.h&#34;
+</span></span></span><span class=line><span class=cl><span class=cm>#include &lt;stdlib.h&gt;
+</span></span></span><span class=line><span class=cl><span class=cm>*/</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kn>import</span><span class=w> </span><span class=s>&#34;C&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kn>import</span><span class=w> </span><span class=p>(</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=s>&#34;fmt&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=s>&#34;unsafe&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kd>func</span><span class=w> </span><span class=nf>ReadArray</span><span class=p>()</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nx>Pointer</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>       </span><span class=kd>var</span><span class=w> </span><span class=nx>outArray</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=w> </span><span class=p>(</span><span class=nx>C</span><span class=p>.</span><span class=nf>calloc</span><span class=p>(</span><span class=mi>20</span><span class=p>,</span><span class=mi>1</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>       </span><span class=nx>C</span><span class=p>.</span><span class=nf>ArrayReadFunc</span><span class=p>((</span><span class=o>*</span><span class=nx>C</span><span class=p>.</span><span class=nx>UBYTE</span><span class=p>)(</span><span class=nx>outArray</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=k>return</span><span class=w> </span><span class=nx>outArray</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w> 
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kd>func</span><span class=w> </span><span class=nf>WriteArray</span><span class=p>(</span><span class=nx>inArray</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nx>Pointer</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>       </span><span class=nx>C</span><span class=p>.</span><span class=nf>ArrayWriteFunc</span><span class=p>((</span><span class=o>*</span><span class=nx>C</span><span class=p>.</span><span class=nx>UBYTE</span><span class=p>)(</span><span class=nx>inArray</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kd>func</span><span class=w> </span><span class=nf>CArrayToByteSlice</span><span class=p>(</span><span class=nx>array</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nx>Pointer</span><span class=p>,</span><span class=w> </span><span class=nx>size</span><span class=w> </span><span class=kt>int</span><span class=p>)</span><span class=w> </span><span class=p>[]</span><span class=kt>byte</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>       </span><span class=kd>var</span><span class=w> </span><span class=nx>arrayptr</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>uintptr</span><span class=p>(</span><span class=nx>array</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=kd>var</span><span class=w> </span><span class=nx>byteSlice</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>make</span><span class=p>([]</span><span class=kt>byte</span><span class=p>,</span><span class=w> </span><span class=nx>size</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=k>for</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=mi>0</span><span class=p>;</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=p>&lt;</span><span class=w> </span><span class=nb>len</span><span class=p>(</span><span class=nx>byteSlice</span><span class=p>);</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>++</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>           </span><span class=nx>byteSlice</span><span class=p>[</span><span class=nx>i</span><span class=p>]</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>byte</span><span class=p>(</span><span class=o>*</span><span class=p>(</span><span class=o>*</span><span class=nx>C</span><span class=p>.</span><span class=nx>UBYTE</span><span class=p>)(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=nx>arrayptr</span><span class=p>)))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>       </span><span class=nx>arrayptr</span><span class=w> </span><span class=o>++</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=k>return</span><span class=w> </span><span class=nx>byteSlice</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kd>func</span><span class=w> </span><span class=nf>ByteSliceToCArray</span><span class=w> </span><span class=p>(</span><span class=nx>byteSlice</span><span class=w> </span><span class=p>[]</span><span class=kt>byte</span><span class=p>)</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nx>Pointer</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>       </span><span class=kd>var</span><span class=w> </span><span class=nx>array</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=nx>C</span><span class=p>.</span><span class=nf>calloc</span><span class=p>(</span><span class=nx>C</span><span class=p>.</span><span class=nf>size_t</span><span class=p>(</span><span class=nb>len</span><span class=p>(</span><span class=nx>byteSlice</span><span class=p>)),</span><span class=w> </span><span class=mi>1</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=kd>var</span><span class=w> </span><span class=nx>arrayptr</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>uintptr</span><span class=p>(</span><span class=nx>array</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=k>for</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=mi>0</span><span class=p>;</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=p>&lt;</span><span class=w> </span><span class=nb>len</span><span class=p>(</span><span class=nx>byteSlice</span><span class=p>);</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>++</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>          </span><span class=o>*</span><span class=p>(</span><span class=o>*</span><span class=nx>C</span><span class=p>.</span><span class=nx>UBYTE</span><span class=p>)(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=nx>arrayptr</span><span class=p>))</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nx>C</span><span class=p>.</span><span class=nf>UBYTE</span><span class=p>(</span><span class=nx>byteSlice</span><span class=p>[</span><span class=nx>i</span><span class=p>])</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>      </span><span class=nx>arrayptr</span><span class=w> </span><span class=o>++</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>   </span><span class=k>return</span><span class=w> </span><span class=nx>array</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kd>func</span><span class=w> </span><span class=nf>main</span><span class=p>(){</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nx>carray</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nf>ReadArray</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>defer</span><span class=w> </span><span class=nx>C</span><span class=p>.</span><span class=nf>free</span><span class=p>(</span><span class=nx>carray</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nx>carraybytes</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nf>CArrayToByteSlice</span><span class=p>(</span><span class=nx>carray</span><span class=p>,</span><span class=w> </span><span class=mi>20</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Println</span><span class=p>(</span><span class=s>&#34;C array converted to byte slice:&#34;</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=mi>0</span><span class=p>;</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=p>&lt;</span><span class=w> </span><span class=nb>len</span><span class=p>(</span><span class=nx>carraybytes</span><span class=p>);</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>++</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Printf</span><span class=p>(</span><span class=s>&#34;%d &#34;</span><span class=p>,</span><span class=w> </span><span class=nx>carraybytes</span><span class=p>[</span><span class=nx>i</span><span class=p>])</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Println</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nx>gobytes</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=p>[]</span><span class=kt>byte</span><span class=p>{</span><span class=mi>21</span><span class=p>,</span><span class=w> </span><span class=mi>22</span><span class=p>,</span><span class=w> </span><span class=mi>23</span><span class=p>,</span><span class=w> </span><span class=mi>24</span><span class=p>,</span><span class=w> </span><span class=mi>25</span><span class=p>,</span><span class=w> </span><span class=mi>26</span><span class=p>,</span><span class=w> </span><span class=mi>27</span><span class=p>,</span><span class=w> </span><span class=mi>28</span><span class=p>,</span><span class=w> </span><span class=mi>29</span><span class=p>,</span><span class=w> </span><span class=mi>30</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=mi>31</span><span class=p>,</span><span class=w> </span><span class=mi>32</span><span class=p>,</span><span class=w> </span><span class=mi>33</span><span class=p>,</span><span class=w> </span><span class=mi>34</span><span class=p>,</span><span class=w> </span><span class=mi>35</span><span class=p>,</span><span class=w> </span><span class=mi>36</span><span class=p>,</span><span class=w> </span><span class=mi>37</span><span class=p>,</span><span class=w> </span><span class=mi>38</span><span class=p>,</span><span class=w> </span><span class=mi>39</span><span class=p>,</span><span class=w> </span><span class=mi>40</span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nx>gobytesarray</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nf>ByteSliceToCArray</span><span class=p>(</span><span class=nx>gobytes</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>defer</span><span class=w> </span><span class=nx>C</span><span class=p>.</span><span class=nf>free</span><span class=p>(</span><span class=nx>gobytesarray</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nf>WriteArray</span><span class=p>(</span><span class=nx>gobytesarray</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></div><p>Functions <span class=title-ref>ReadArray</span> and <span class=title-ref>WriteArray</span> are just wrapper to the calls to C counter parts <span class=title-ref>ArrayReadFunc</span> and <span class=title-ref>ArrayWriteFunc</span>. <span class=title-ref>ReadArray</span> returns <span class=title-ref>unsafe.Pointer</span> which is allocated C array and should be freed by caller. <span class=title-ref>WriteArray</span> takes <span class=title-ref>unsafe.Pointer</span> which is pointing to memory location containing C array.</p><p>Now the functions of interest are <span class=title-ref>CArrayToByteSlice</span> and <span class=title-ref>ByteSliceToCArray</span>. It should be pretty clear from the above code to understand what is happening in these functions. Still I will just put explain them briefly.</p><p><span class=title-ref>ByteSliceToCArray</span> allocates a C array using <span class=title-ref>calloc</span> from C standard library. It then creates a <span class=title-ref>uintptr</span>, a pointer type in Go which is used to dereference the each memory location and store bytes from the input byte slice in them.</p><p><span class=title-ref>CArrayToByteSlice</span> on other hands creates a <span class=title-ref>uintptr</span> type by casting input unsafe.Pointer type and then uses this pointer type to dereference values from memoy and store it in byte slice with suitable casting.</p><p>So lets build the code and run it and see the output:</p><pre><code>C array converted to byte slice:
+1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
 Byte slice array received from Go:
 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40
-</pre>
-<p>So yes it actually works and values are moving across C and Go. This
-solves first problem in hand next is converting arbitrary Go types
-into byte slices.</p>
-<p>There are many cases where we would like to convert an arbitrary Go
-types like (int, float) into bytes. One such use case I found was when
-writing a TCP client for communicating with a Server written using C
-speaking custom protocol. Here I'm just going to show how to convert
-types like float, int to byte slice, I've not tried converting
-structures but it is certainly possible.</p>
-<p>Below is the function which can convert int32,float32 into byte slice
-it can also be extended for other types.</p>
-<div class="highlight"><pre><span></span><span class="kd">func</span><span class="w"> </span><span class="nx">CopyValueToByte</span><span class="p">(</span><span class="nx">value</span><span class="w"> </span><span class="kd">interface</span><span class="p">{})</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="w"> </span><span class="p">{</span>
-<span class="w">     </span><span class="kd">var</span><span class="w"> </span><span class="nx">valptr</span><span class="w"> </span><span class="kt">uintptr</span>
-<span class="w">     </span><span class="kd">var</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span>
-
-<span class="w">     </span><span class="k">switch</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">value</span><span class="p">.(</span><span class="kd">type</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">     </span><span class="k">case</span><span class="w"> </span><span class="kt">int32</span><span class="p">:</span>
-<span class="w">             </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">value</span><span class="p">.(</span><span class="kt">int32</span><span class="p">)</span>
-<span class="w">             </span><span class="nx">valptr</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">uintptr</span><span class="p">(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">i</span><span class="p">))</span>
-<span class="w">             </span><span class="nx">slice</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">make</span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Sizeof</span><span class="p">(</span><span class="nx">i</span><span class="p">))</span>
-<span class="w">     </span><span class="k">case</span><span class="w"> </span><span class="kt">float32</span><span class="p">:</span>
-<span class="w">             </span><span class="nx">f</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">value</span><span class="p">.(</span><span class="kt">float32</span><span class="p">)</span>
-<span class="w">             </span><span class="nx">valptr</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">uintptr</span><span class="p">(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">f</span><span class="p">))</span>
-<span class="w">             </span><span class="nx">slice</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">make</span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Sizeof</span><span class="p">(</span><span class="nx">f</span><span class="p">))</span>
-<span class="w">     </span><span class="k">default</span><span class="p">:</span>
-<span class="w">             </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Fprintf</span><span class="p">(</span><span class="nx">os</span><span class="p">.</span><span class="nx">Stderr</span><span class="p">,</span><span class="s">&quot;Unsupported type: %T\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">t</span><span class="p">)</span>
-<span class="w">             </span><span class="nx">os</span><span class="p">.</span><span class="nx">Exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<span class="w">     </span><span class="p">}</span>
-
-<span class="w">     </span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">slice</span><span class="p">);</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="w"> </span><span class="p">{</span>
-<span class="w">             </span><span class="nx">slice</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">byte</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="o">*</span><span class="kt">byte</span><span class="p">)(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="nx">valptr</span><span class="p">)))</span>
-<span class="w">             </span><span class="nx">valptr</span><span class="o">++</span>
-<span class="w">     </span><span class="p">}</span>
-
-<span class="w">     </span><span class="k">return</span><span class="w"> </span><span class="nx">slice</span>
-<span class="p">}</span>
-</pre></div>
-<p>This function is generic which can take various types of value. First
-we will use Go's type assertion to determine the type and creates a
-<cite>uintptr</cite> pointer for the value and allocates byte slice depending on
-the size of the value as calculated using <cite>unsafe.Sizeof</cite>. Later it
-uses the pointer to dereference value from memory location and copies
-each byte into byte slice. <em>The idea used here is every type is
-represented as certain number of bytes in the memory.</em>  Below is the
-entire program.</p>
-<div class="highlight"><pre><span></span><span class="kn">package</span><span class="w"> </span><span class="nx">main</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="p">(</span>
-<span class="w">     </span><span class="s">&quot;fmt&quot;</span>
-<span class="w">     </span><span class="s">&quot;unsafe&quot;</span>
-<span class="w">     </span><span class="s">&quot;os&quot;</span>
-<span class="p">)</span>
-
-<span class="kd">func</span><span class="w"> </span><span class="nx">CopyValueToByte</span><span class="p">(</span><span class="nx">value</span><span class="w"> </span><span class="kd">interface</span><span class="p">{})</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="w"> </span><span class="p">{</span>
-<span class="w">     </span><span class="kd">var</span><span class="w"> </span><span class="nx">valptr</span><span class="w"> </span><span class="kt">uintptr</span>
-<span class="w">     </span><span class="kd">var</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span>
-
-<span class="w">     </span><span class="k">switch</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">value</span><span class="p">.(</span><span class="kd">type</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">     </span><span class="k">case</span><span class="w"> </span><span class="kt">int32</span><span class="p">:</span>
-<span class="w">             </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">value</span><span class="p">.(</span><span class="kt">int32</span><span class="p">)</span>
-<span class="w">             </span><span class="nx">valptr</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">uintptr</span><span class="p">(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">i</span><span class="p">))</span>
-<span class="w">             </span><span class="nx">slice</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">make</span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Sizeof</span><span class="p">(</span><span class="nx">i</span><span class="p">))</span>
-<span class="w">     </span><span class="k">case</span><span class="w"> </span><span class="kt">float32</span><span class="p">:</span>
-<span class="w">             </span><span class="nx">f</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">value</span><span class="p">.(</span><span class="kt">float32</span><span class="p">)</span>
-<span class="w">             </span><span class="nx">valptr</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">uintptr</span><span class="p">(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="o">&amp;</span><span class="nx">f</span><span class="p">))</span>
-<span class="w">             </span><span class="nx">slice</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">make</span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Sizeof</span><span class="p">(</span><span class="nx">f</span><span class="p">))</span>
-<span class="w">     </span><span class="k">default</span><span class="p">:</span>
-<span class="w">             </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Fprintf</span><span class="p">(</span><span class="nx">os</span><span class="p">.</span><span class="nx">Stderr</span><span class="p">,</span><span class="s">&quot;Unsupported type: %T\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">t</span><span class="p">)</span>
-<span class="w">             </span><span class="nx">os</span><span class="p">.</span><span class="nx">Exit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<span class="w">     </span><span class="p">}</span>
-
-<span class="w">     </span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">slice</span><span class="p">);</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="w"> </span><span class="p">{</span>
-<span class="w">             </span><span class="nx">slice</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nb">byte</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="o">*</span><span class="kt">byte</span><span class="p">)(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="nx">valptr</span><span class="p">)))</span>
-<span class="w">             </span><span class="nx">valptr</span><span class="o">++</span>
-<span class="w">     </span><span class="p">}</span>
-
-<span class="w">     </span><span class="k">return</span><span class="w"> </span><span class="nx">slice</span>
-<span class="p">}</span>
-
-<span class="kd">func</span><span class="w"> </span><span class="nx">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">     </span><span class="nx">a</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nb">float32</span><span class="p">(</span><span class="o">-</span><span class="mf">10.3</span><span class="p">)</span>
-
-<span class="w">     </span><span class="nx">floatbytes</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">CopyValueToByte</span><span class="p">(</span><span class="nx">a</span><span class="p">)</span>
-
-<span class="w">     </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">(</span><span class="s">&quot;Float value as byte slice:&quot;</span><span class="p">)</span>
-<span class="w">     </span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">floatbytes</span><span class="p">);</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="w"> </span><span class="p">{</span>
-<span class="w">             </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;%x &quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">floatbytes</span><span class="p">[</span><span class="nx">i</span><span class="p">])</span>
-<span class="w">     </span><span class="p">}</span>
-
-<span class="w">     </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Println</span><span class="p">()</span>
-
-<span class="w">     </span><span class="nx">b</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nb">new</span><span class="p">(</span><span class="kt">float32</span><span class="p">)</span>
-<span class="w">     </span><span class="nx">bptr</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nb">uintptr</span><span class="p">(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="nx">b</span><span class="p">))</span>
-
-<span class="w">     </span><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">&lt;</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="nx">floatbytes</span><span class="p">);</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="w"> </span><span class="p">{</span>
-<span class="w">             </span><span class="o">*</span><span class="p">(</span><span class="o">*</span><span class="kt">byte</span><span class="p">)(</span><span class="nx">unsafe</span><span class="p">.</span><span class="nx">Pointer</span><span class="p">(</span><span class="nx">bptr</span><span class="p">))</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">floatbytes</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span>
-<span class="w">             </span><span class="nx">bptr</span><span class="o">++</span>
-<span class="w">     </span><span class="p">}</span>
-
-<span class="w">     </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Printf</span><span class="p">(</span><span class="s">&quot;Byte value copied to float var: %f\n&quot;</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="nx">b</span><span class="p">)</span>
-
-<span class="p">}</span>
-</pre></div>
-<p>The above conversion can also be achieved using <cite>encoding/binary</cite>
-package provided by Go. But <a class="reference external" href="https://twitter.com/dgryski/status/441514574307921920">its been told to me</a> that it
-makes things pretty slow.</p>
-</div>
-<div class="section" id="conclusion">
-<h2>Conclusion</h2>
-<p>So goes <cite>unsafe.Pointer</cite> is really powerful thing which allows us to
-work around the Go's type system but as package documentation says
-<strong>it should be used with care</strong></p>
-<blockquote>
-PS: I'm not really sure if its recommended to use allocation
-functions from C standard library, I will wait for expert gophers to
-comment on that.</blockquote>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      go, 
-      golang, 
-      programming, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+</code></pre><p>So yes it actually works and values are moving across C and Go. This solves first problem in hand next is converting arbitrary Go types into byte slices.</p><p>There are many cases where we would like to convert an arbitrary Go types like (int, float) into bytes. One such use case I found was when writing a TCP client for communicating with a Server written using C speaking custom protocol. Here I&rsquo;m just going to show how to convert types like float, int to byte slice, I&rsquo;ve not tried converting structures but it is certainly possible.</p><p>Below is the function which can convert int32,float32 into byte slice it can also be extended for other types.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-go data-lang=go><span class=line><span class=cl><span class=kd>func</span><span class=w> </span><span class=nf>CopyValueToByte</span><span class=p>(</span><span class=nx>value</span><span class=w> </span><span class=kd>interface</span><span class=p>{})</span><span class=w> </span><span class=p>[]</span><span class=kt>byte</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=kd>var</span><span class=w> </span><span class=nx>valptr</span><span class=w> </span><span class=kt>uintptr</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=kd>var</span><span class=w> </span><span class=nx>slice</span><span class=w> </span><span class=p>[]</span><span class=kt>byte</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>switch</span><span class=w> </span><span class=nx>t</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nx>value</span><span class=p>.(</span><span class=kd>type</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>case</span><span class=w> </span><span class=kt>int32</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nx>value</span><span class=p>.(</span><span class=kt>int32</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>valptr</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>uintptr</span><span class=p>(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=o>&amp;</span><span class=nx>i</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>slice</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>make</span><span class=p>([]</span><span class=kt>byte</span><span class=p>,</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Sizeof</span><span class=p>(</span><span class=nx>i</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>case</span><span class=w> </span><span class=kt>float32</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>f</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nx>value</span><span class=p>.(</span><span class=kt>float32</span><span class=p>)</span><span class=w>    
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>valptr</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>uintptr</span><span class=p>(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=o>&amp;</span><span class=nx>f</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>slice</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>make</span><span class=p>([]</span><span class=kt>byte</span><span class=p>,</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Sizeof</span><span class=p>(</span><span class=nx>f</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>default</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Fprintf</span><span class=p>(</span><span class=nx>os</span><span class=p>.</span><span class=nx>Stderr</span><span class=p>,</span><span class=s>&#34;Unsupported type: %T\n&#34;</span><span class=p>,</span><span class=w> </span><span class=nx>t</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>os</span><span class=p>.</span><span class=nf>Exit</span><span class=p>(</span><span class=mi>1</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>for</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=mi>0</span><span class=p>;</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=p>&lt;</span><span class=w> </span><span class=nb>len</span><span class=p>(</span><span class=nx>slice</span><span class=p>);</span><span class=w> </span><span class=nx>i</span><span class=o>++</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>slice</span><span class=p>[</span><span class=nx>i</span><span class=p>]</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>byte</span><span class=p>(</span><span class=o>*</span><span class=p>(</span><span class=o>*</span><span class=kt>byte</span><span class=p>)(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=nx>valptr</span><span class=p>)))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>valptr</span><span class=o>++</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>return</span><span class=w> </span><span class=nx>slice</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></div><p>This function is generic which can take various types of value. First we will use Go&rsquo;s type assertion to determine the type and creates a <span class=title-ref>uintptr</span> pointer for the value and allocates byte slice depending on the size of the value as calculated using <span class=title-ref>unsafe.Sizeof</span>. Later it uses the pointer to dereference value from memory location and copies each byte into byte slice. <em>The idea used here is every type is represented as certain number of bytes in the memory.</em> Below is the entire program.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-go data-lang=go><span class=line><span class=cl><span class=kn>package</span><span class=w> </span><span class=nx>main</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kn>import</span><span class=w> </span><span class=p>(</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=s>&#34;fmt&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=s>&#34;unsafe&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=s>&#34;os&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kd>func</span><span class=w> </span><span class=nf>CopyValueToByte</span><span class=p>(</span><span class=nx>value</span><span class=w> </span><span class=kd>interface</span><span class=p>{})</span><span class=w> </span><span class=p>[]</span><span class=kt>byte</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=kd>var</span><span class=w> </span><span class=nx>valptr</span><span class=w> </span><span class=kt>uintptr</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=kd>var</span><span class=w> </span><span class=nx>slice</span><span class=w> </span><span class=p>[]</span><span class=kt>byte</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>switch</span><span class=w> </span><span class=nx>t</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nx>value</span><span class=p>.(</span><span class=kd>type</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>case</span><span class=w> </span><span class=kt>int32</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nx>value</span><span class=p>.(</span><span class=kt>int32</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>valptr</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>uintptr</span><span class=p>(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=o>&amp;</span><span class=nx>i</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>slice</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>make</span><span class=p>([]</span><span class=kt>byte</span><span class=p>,</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Sizeof</span><span class=p>(</span><span class=nx>i</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>case</span><span class=w> </span><span class=kt>float32</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>f</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nx>value</span><span class=p>.(</span><span class=kt>float32</span><span class=p>)</span><span class=w>    
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>valptr</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>uintptr</span><span class=p>(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=o>&amp;</span><span class=nx>f</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>slice</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>make</span><span class=p>([]</span><span class=kt>byte</span><span class=p>,</span><span class=w> </span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Sizeof</span><span class=p>(</span><span class=nx>f</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>default</span><span class=p>:</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Fprintf</span><span class=p>(</span><span class=nx>os</span><span class=p>.</span><span class=nx>Stderr</span><span class=p>,</span><span class=s>&#34;Unsupported type: %T\n&#34;</span><span class=p>,</span><span class=w> </span><span class=nx>t</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>os</span><span class=p>.</span><span class=nf>Exit</span><span class=p>(</span><span class=mi>1</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>for</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=mi>0</span><span class=p>;</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=p>&lt;</span><span class=w> </span><span class=nb>len</span><span class=p>(</span><span class=nx>slice</span><span class=p>);</span><span class=w> </span><span class=nx>i</span><span class=o>++</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>slice</span><span class=p>[</span><span class=nx>i</span><span class=p>]</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>byte</span><span class=p>(</span><span class=o>*</span><span class=p>(</span><span class=o>*</span><span class=kt>byte</span><span class=p>)(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=nx>valptr</span><span class=p>)))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>valptr</span><span class=o>++</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>return</span><span class=w> </span><span class=nx>slice</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=kd>func</span><span class=w> </span><span class=nf>main</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=nx>a</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nb>float32</span><span class=p>(</span><span class=o>-</span><span class=mf>10.3</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=nx>floatbytes</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nf>CopyValueToByte</span><span class=p>(</span><span class=nx>a</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Println</span><span class=p>(</span><span class=s>&#34;Float value as byte slice:&#34;</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>for</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=mi>0</span><span class=p>;</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=p>&lt;</span><span class=w> </span><span class=nb>len</span><span class=p>(</span><span class=nx>floatbytes</span><span class=p>);</span><span class=w> </span><span class=nx>i</span><span class=o>++</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Printf</span><span class=p>(</span><span class=s>&#34;%x &#34;</span><span class=p>,</span><span class=w> </span><span class=nx>floatbytes</span><span class=p>[</span><span class=nx>i</span><span class=p>])</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Println</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=nx>b</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nb>new</span><span class=p>(</span><span class=kt>float32</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=nx>bptr</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=nb>uintptr</span><span class=p>(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=nx>b</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=k>for</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=o>:=</span><span class=w> </span><span class=mi>0</span><span class=p>;</span><span class=w> </span><span class=nx>i</span><span class=w> </span><span class=p>&lt;</span><span class=w> </span><span class=nb>len</span><span class=p>(</span><span class=nx>floatbytes</span><span class=p>);</span><span class=w> </span><span class=nx>i</span><span class=o>++</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=o>*</span><span class=p>(</span><span class=o>*</span><span class=kt>byte</span><span class=p>)(</span><span class=nx>unsafe</span><span class=p>.</span><span class=nf>Pointer</span><span class=p>(</span><span class=nx>bptr</span><span class=p>))</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nx>floatbytes</span><span class=p>[</span><span class=nx>i</span><span class=p>]</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>     </span><span class=nx>bptr</span><span class=o>++</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w> </span><span class=nx>fmt</span><span class=p>.</span><span class=nf>Printf</span><span class=p>(</span><span class=s>&#34;Byte value copied to float var: %f\n&#34;</span><span class=p>,</span><span class=w> </span><span class=o>*</span><span class=nx>b</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></div><p>The above conversion can also be achieved using <span class=title-ref>encoding/binary</span> package provided by Go. But <a href=https://twitter.com/dgryski/status/441514574307921920>its been told to me</a> that it makes things pretty slow.</p><h1 id=conclusion>Conclusion<a hidden class=anchor aria-hidden=true href=#conclusion>#</a></h1><p>So goes <span class=title-ref>unsafe.Pointer</span> is really powerful thing which allows us to work around the Go&rsquo;s type system but as package documentation says <strong>it should be used with care</strong></p><blockquote><p>PS: I&rsquo;m not really sure if its recommended to use allocation functions from C standard library, I will wait for expert gophers to comment on that.</p></blockquote></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/golang.html>Golang</a></li><li><a href=https://copyninja.in/tags/go.html>Go</a></li><li><a href=https://copyninja.in/tags/programming.html>Programming</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/dynamic-module-loading.html><span class=title>« Prev</span>
+<span>Loading Python modules/plug-ins at runtime</span>
+</a><a class=next href=https://copyninja.in/blog/netbsd-on-qemu.html><span class=title>Next »</span>
+<span>Installing and Configuring NetBSD on Qemu in Debian</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

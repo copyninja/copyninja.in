@@ -1,161 +1,22 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Gzipped response for CSS/JS with Apache and mod_uwsgi </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="python" />
-    <meta name="tags" content="apache2" />
-    <meta name="tags" content="mod_uwsgi" />
-    <meta name="tags" content="mod_deflate" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/comressed-response.html">Gzipped response for CSS/JS with Apache and mod_uwsgi</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on Mar 01, 2014
- By copyninja
- under development
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>So it may sound normal to receive compressed response for CSS/JS file
-from Apache2 but what I faced is completely different behavior, here I
-saw not just body of response but also header are getting compressed
-and send to browser and browser was unable to interpret the response
-there by leading page rendered without CSS and JS.</p>
-<p>That was long story short, so let me explain in detail the case and
-what I found out.</p>
-<p>I have <a class="reference external" href="http://silpa.org.in">hosted</a> <a class="reference external" href="https://github.com/Project-SILPA/Silpa-Flask">SILPA</a> on my VPS using
-uWSGI. I had used till date using <em>libapache2-mod-proxy-uwsgi</em> plugin
-for which uWSGI should be using network socket and in Apache2 config I
-need <em>ProxyPass</em> directive pointing to <em>uwsgi://host:port</em> and
-everything used to work out of box. There is a drawback for using
-network socket in uWSGI that is limited amount of ports (65535) and
-possible clash with other services if we use wrong port number,
-additionally network sockets will be slower compared to the file
-socket so yesterday I thought of changing it to file socket and
-removed <em>socket</em> directive in the ini file for uWSGI application
-container for SILPA and here is where all problems started. My updated
-configuration can be seen in our <a class="reference external" href="http://silpa.readthedocs.org/en/latest/installation.html#hosting-the-silpa-on-webserver">documentation page</a>
-that is if you are interested to look my configuration file :-).</p>
-<div class="section" id="problem-reporting">
-<h2>Problem Reporting</h2>
-<p>We got selected to Gsoc again this year and we have lot of students
-jumping in our channel <em>#silpa</em> on <em>irc.freenode.net</em> and yesterday
-night some students reported they are facing <em>500 internal server
-error</em> and subsequently others mentioned there is no theme being
-rendered. I checked and found everything was fine for me only to
-notice that my browser was using cached content, and when I clear
-cache there I go everything vanished, no theme no css no javascript
-just plain html!!!.</p>
-</div>
-<div class="section" id="investigation">
-<h2>Investigation</h2>
-<p>So I thought I should investigate this and fired up <em>firebug</em> on my
-iceweasel to observe the network traffic. And below is what I observed
-in firebug network console!.</p>
-<img alt="No response headers" class="align-center" src="https://copyninja.in/images/no-response-css.png" />
-<p>So you can see no response header in the above image but there is a
-response and below how is response content visible on firebug.</p>
-<img alt="gzipped response" class="align-center" src="https://copyninja.in/images/response-content.png" />
-<p>Still weird part was when using wget/curl directly to get the CSS I
-was getting correct reply and the file, which is puzzling.</p>
-<p>So I went ahead opened the CSS url directly using browser and saved
-the resulting file. When I used <tt class="docutils literal">file</tt> command on it, output
-suggested the saved file in gzip compressed!. I went ahead
-uncompressed it and opened the file and inside it I found response
-header and the response body! So what just happened? Did apache some
-how manage to compress entire respone not just response body?</p>
-<p>The more puzzling question was why did it work when I was using
-<em>mod_proxy_uwsgi</em> and failed when I switched to <em>mod_uwsgi</em>. I had no
-clue at this point why this behavior is coming up.</p>
-</div>
-<div class="section" id="possible-solution">
-<h2>Possible Solution</h2>
-<p>I was still not sure how to resolve this, and started searching in the
-network but nothing was coming up in search result which can explain
-me this. And finally I stumbled on a link which is <a class="reference external" href="http://bit.ly/1eJdQe8">totally unrelated</a> but I saw the word <em>mod_deflate</em> in the
-content and wandered on my system to see if its enabled. Yes
-mod_deflate was enabled I just opened the conf file and saw
-following.</p>
-<div class="highlight"><pre><span></span><span class="nt">&lt;IfModule</span><span class="w"> </span><span class="s">mod_deflate.c</span><span class="nt">&gt;</span>
-<span class="w">       </span><span class="c"># these are known to be safe with MSIE 6</span>
-<span class="w">       </span><span class="nb">AddOutputFilterByType</span><span class="w"> </span>DEFLATE<span class="w"> </span>text/html<span class="w"> </span>text/plain<span class="w"> </span>text/xml
-
-<span class="w">       </span><span class="c"># everything else may cause problems with MSIE 6</span>
-<span class="w">       </span><span class="nb">AddOutputFilterByType</span><span class="w"> </span>DEFLATE<span class="w"> </span>text/css
-<span class="w">       </span><span class="nb">AddOutputFilterByType</span><span class="w"> </span>DEFLATE<span class="w"> </span>application/x-javascript<span class="w"> </span>application/javascript<span class="w"> </span>application/ecmascript
-<span class="w">       </span><span class="nb">AddOutputFilterByType</span><span class="w"> </span>DEFLATE<span class="w"> </span>application/rss+xml
-<span class="nt">&lt;/IfModule&gt;</span>
-</pre></div>
-<p>Interesting so it suggests to compress css, javascript files etc. So I
-thought possibly its compressing the result of <em>mod_uwsgi</em>, yeah possibly so
-why not try disabling <em>mod_deflate</em> and check if it works well and
-good if not I'm not gonna loose anything. So I disabled <em>mod_deflate</em>
-and voila! Everything is working fine!</p>
-</div>
-<div class="section" id="what-might-be-the-reason-for-this-behavior">
-<h2>What might be the reason for this behavior?</h2>
-<p>Well I'm not exactly sure but here is my assumption. The whole
-behavior depends on internal implementation of <strong>mod_uwsgi</strong> and
-<strong>mod_proxy_uwsgi</strong> module. To confirm this I switched back to use
-<strong>mod_proxy_uwsgi</strong> module and enabled <strong>mod_deflate</strong> and observed
-request response in <strong>Firebug</strong> network console and below is what I
-observed.</p>
-<img alt="Response with mod_proxy_uwsgi" class="align-center" src="https://copyninja.in/images/response-content-uwsgi-proxy.png" />
-<p>So response is still gziped but this time only response body was
-gziped and Content-Encoding field was set properly which makes browser
-to properly uncompress the response body and use it.</p>
-<p>So it seems like there is a difference between mod_uwsgi and
-mod_proxy_uwsgi implementation. mod_uwsgi was sending the response
-along with response headers which was compressed by mod_deflate there
-by rendering browser helpless to interpret the response. But
-mod_proxy_uwsgi seems to be only sending the response content without
-response body and this content was later compressed by mod_deflate and
-proper response headers were set by apache before sending it to
-browser.</p>
-<p>So now whose fault is this? Is it the bug in mod_uwsgi or, mod_deflate
-not being able to exclude response headers from compression? I've no
-clue! If you have a clue and you want to share it with me, please
-consider writing to me over email. My details are available in
-<a class="reference external" href="http://copyninja.info/contact">Contacts</a></p>
-</div>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      apache2, 
-      mod_deflate, 
-      mod_uwsgi, 
-      python, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Gzipped response for CSS/JS with Apache and mod_uwsgi | Random Ramblings</title><meta name=description content="Apache started sending completely gziped response when using with mod_uwsgi plugin. Post tries to find the problem cause."><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/comressed-response.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/comressed-response.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/comressed-response.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Gzipped response for CSS/JS with Apache and mod_uwsgi"><meta property="og:description" content="Apache started sending completely gziped response when using with mod_uwsgi plugin. Post tries to find the problem cause."><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2014-03-01T09:00:00+05:30"><meta property="article:modified_time" content="2014-03-01T09:00:00+05:30"><meta property="article:tag" content="Python"><meta property="article:tag" content="Apache2"><meta property="article:tag" content="Mod_uwsgi"><meta property="article:tag" content="Mod_deflate"><meta name=twitter:card content="summary"><meta name=twitter:title content="Gzipped response for CSS/JS with Apache and mod_uwsgi"><meta name=twitter:description content="Apache started sending completely gziped response when using with mod_uwsgi plugin. Post tries to find the problem cause."><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Gzipped response for CSS/JS with Apache and mod_uwsgi","item":"https://copyninja.in/blog/comressed-response.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Gzipped response for CSS/JS with Apache and mod_uwsgi","name":"Gzipped response for CSS\/JS with Apache and mod_uwsgi","description":"Apache started sending completely gziped response when using with mod_uwsgi plugin. Post tries to find the problem cause.","keywords":["python","apache2","mod_uwsgi","mod_deflate"],"articleBody":"So it may sound normal to receive compressed response for CSS/JS file from Apache2 but what I faced is completely different behavior, here I saw not just body of response but also header are getting compressed and send to browser and browser was unable to interpret the response there by leading page rendered without CSS and JS.\nThat was long story short, so let me explain in detail the case and what I found out.\nI have hosted SILPA on my VPS using uWSGI. I had used till date using libapache2-mod-proxy-uwsgi plugin for which uWSGI should be using network socket and in Apache2 config I need ProxyPass directive pointing to uwsgi://host:port and everything used to work out of box. There is a drawback for using network socket in uWSGI that is limited amount of ports (65535) and possible clash with other services if we use wrong port number, additionally network sockets will be slower compared to the file socket so yesterday I thought of changing it to file socket and removed socket directive in the ini file for uWSGI application container for SILPA and here is where all problems started. My updated configuration can be seen in our documentation page that is if you are interested to look my configuration file :-).\nProblem Reporting We got selected to Gsoc again this year and we have lot of students jumping in our channel #silpa on irc.freenode.net and yesterday night some students reported they are facing 500 internal server error and subsequently others mentioned there is no theme being rendered. I checked and found everything was fine for me only to notice that my browser was using cached content, and when I clear cache there I go everything vanished, no theme no css no javascript just plain html!!!.\nInvestigation So I thought I should investigate this and fired up firebug on my iceweasel to observe the network traffic. And below is what I observed in firebug network console!.\nSo you can see no response header in the above image but there is a response and below how is response content visible on firebug.\nStill weird part was when using wget/curl directly to get the CSS I was getting correct reply and the file, which is puzzling.\nSo I went ahead opened the CSS url directly using browser and saved the resulting file. When I used file command on it, output suggested the saved file in gzip compressed!. I went ahead uncompressed it and opened the file and inside it I found response header and the response body! So what just happened? Did apache some how manage to compress entire respone not just response body?\nThe more puzzling question was why did it work when I was using mod_proxy_uwsgi and failed when I switched to mod_uwsgi. I had no clue at this point why this behavior is coming up.\nPossible Solution I was still not sure how to resolve this, and started searching in the network but nothing was coming up in search result which can explain me this. And finally I stumbled on a link which is totally unrelated but I saw the word mod_deflate in the content and wandered on my system to see if its enabled. Yes mod_deflate was enabled I just opened the conf file and saw following.\n\u003cIfModule mod_deflate.c\u003e # these are known to be safe with MSIE 6 AddOutputFilterByType DEFLATE text/html text/plain text/xml # everything else may cause problems with MSIE 6 AddOutputFilterByType DEFLATE text/css AddOutputFilterByType DEFLATE application/x-javascript application/javascript application/ecmascript AddOutputFilterByType DEFLATE application/rss+xml \u003c/IfModule\u003e Interesting so it suggests to compress css, javascript files etc. So I thought possibly its compressing the result of mod_uwsgi, yeah possibly so why not try disabling mod_deflate and check if it works well and good if not I’m not gonna loose anything. So I disabled mod_deflate and voila! Everything is working fine!\nWhat might be the reason for this behavior? Well I’m not exactly sure but here is my assumption. The whole behavior depends on internal implementation of mod_uwsgi and mod_proxy_uwsgi module. To confirm this I switched back to use mod_proxy_uwsgi module and enabled mod_deflate and observed request response in Firebug network console and below is what I observed.\nSo response is still gziped but this time only response body was gziped and Content-Encoding field was set properly which makes browser to properly uncompress the response body and use it.\nSo it seems like there is a difference between mod_uwsgi and mod_proxy_uwsgi implementation. mod_uwsgi was sending the response along with response headers which was compressed by mod_deflate there by rendering browser helpless to interpret the response. But mod_proxy_uwsgi seems to be only sending the response content without response body and this content was later compressed by mod_deflate and proper response headers were set by apache before sending it to browser.\nSo now whose fault is this? Is it the bug in mod_uwsgi or, mod_deflate not being able to exclude response headers from compression? I’ve no clue! If you have a clue and you want to share it with me, please consider writing to me over email. My details are available in Contacts\n","wordCount":"850","inLanguage":"en","datePublished":"2014-03-01T09:00:00+05:30","dateModified":"2014-03-01T09:00:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/comressed-response.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Gzipped response for CSS/JS with Apache and mod_uwsgi</h1><div class=post-meta><span title=2014-03-01T09:00:00+05:30>March 1, 2014</span>&nbsp;·&nbsp;<span>5 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><details class=toc><summary accesskey=c title="(Alt + C)"><span class=title>Table of Contents</span></summary><div class=inner><ul><li><a href=#problem-reporting aria-label="Problem Reporting">Problem Reporting</a></li><li><a href=#investigation aria-label=Investigation>Investigation</a></li><li><a href=#possible-solution aria-label="Possible Solution">Possible Solution</a></li><li><a href=#what-might-be-the-reason-for-this-behavior aria-label="What might be the reason for this behavior?">What might be the reason for this behavior?</a></li></ul></div></details><div class="post-content md-content"><p>So it may sound normal to receive compressed response for CSS/JS file from Apache2 but what I faced is completely different behavior, here I saw not just body of response but also header are getting compressed and send to browser and browser was unable to interpret the response there by leading page rendered without CSS and JS.</p><p>That was long story short, so let me explain in detail the case and what I found out.</p><p>I have <a href=http://silpa.org.in>hosted</a> <a href=https://github.com/Project-SILPA/Silpa-Flask>SILPA</a> on my VPS using uWSGI. I had used till date using <em>libapache2-mod-proxy-uwsgi</em> plugin for which uWSGI should be using network socket and in Apache2 config I need <em>ProxyPass</em> directive pointing to <em>uwsgi://host:port</em> and everything used to work out of box. There is a drawback for using network socket in uWSGI that is limited amount of ports (65535) and possible clash with other services if we use wrong port number, additionally network sockets will be slower compared to the file socket so yesterday I thought of changing it to file socket and removed <em>socket</em> directive in the ini file for uWSGI application container for SILPA and here is where all problems started. My updated configuration can be seen in our <a href=http://silpa.readthedocs.org/en/latest/installation.html#hosting-the-silpa-on-webserver>documentation page</a> that is if you are interested to look my configuration file :-).</p><h1 id=problem-reporting>Problem Reporting<a hidden class=anchor aria-hidden=true href=#problem-reporting>#</a></h1><p>We got selected to Gsoc again this year and we have lot of students jumping in our channel <em>#silpa</em> on <em>irc.freenode.net</em> and yesterday night some students reported they are facing <em>500 internal server error</em> and subsequently others mentioned there is no theme being rendered. I checked and found everything was fine for me only to notice that my browser was using cached content, and when I clear cache there I go everything vanished, no theme no css no javascript just plain html!!!.</p><h1 id=investigation>Investigation<a hidden class=anchor aria-hidden=true href=#investigation>#</a></h1><p>So I thought I should investigate this and fired up <em>firebug</em> on my iceweasel to observe the network traffic. And below is what I observed in firebug network console!.</p><img src=/images/no-response-css.png class=align-center alt="No response headers"><p>So you can see no response header in the above image but there is a response and below how is response content visible on firebug.</p><img src=/images/response-content.png class=align-center alt="gzipped response"><p>Still weird part was when using wget/curl directly to get the CSS I was getting correct reply and the file, which is puzzling.</p><p>So I went ahead opened the CSS url directly using browser and saved the resulting file. When I used <code>file</code> command on it, output suggested the saved file in gzip compressed!. I went ahead uncompressed it and opened the file and inside it I found response header and the response body! So what just happened? Did apache some how manage to compress entire respone not just response body?</p><p>The more puzzling question was why did it work when I was using <em>mod_proxy_uwsgi</em> and failed when I switched to <em>mod_uwsgi</em>. I had no clue at this point why this behavior is coming up.</p><h1 id=possible-solution>Possible Solution<a hidden class=anchor aria-hidden=true href=#possible-solution>#</a></h1><p>I was still not sure how to resolve this, and started searching in the network but nothing was coming up in search result which can explain me this. And finally I stumbled on a link which is <a href=http://bit.ly/1eJdQe8>totally unrelated</a> but I saw the word <em>mod_deflate</em> in the content and wandered on my system to see if its enabled. Yes mod_deflate was enabled I just opened the conf file and saw following.</p><div class=highlight><pre tabindex=0 class=chroma><code class=language-apacheconf data-lang=apacheconf><span class=line><span class=cl><span class=nt>&lt;IfModule</span> <span class=s>mod_deflate.c</span><span class=nt>&gt;</span>
+</span></span><span class=line><span class=cl>       <span class=c># these are known to be safe with MSIE 6</span>
+</span></span><span class=line><span class=cl>       <span class=nb>AddOutputFilterByType</span> DEFLATE text/html text/plain text/xml
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>       <span class=c># everything else may cause problems with MSIE 6</span>
+</span></span><span class=line><span class=cl>       <span class=nb>AddOutputFilterByType</span> DEFLATE text/css
+</span></span><span class=line><span class=cl>       <span class=nb>AddOutputFilterByType</span> DEFLATE application/x-javascript application/javascript application/ecmascript
+</span></span><span class=line><span class=cl>       <span class=nb>AddOutputFilterByType</span> DEFLATE application/rss+xml
+</span></span><span class=line><span class=cl><span class=nt>&lt;/IfModule&gt;</span>
+</span></span></code></pre></div><p>Interesting so it suggests to compress css, javascript files etc. So I thought possibly its compressing the result of <em>mod_uwsgi</em>, yeah possibly so why not try disabling <em>mod_deflate</em> and check if it works well and good if not I&rsquo;m not gonna loose anything. So I disabled <em>mod_deflate</em> and voila! Everything is working fine!</p><h1 id=what-might-be-the-reason-for-this-behavior>What might be the reason for this behavior?<a hidden class=anchor aria-hidden=true href=#what-might-be-the-reason-for-this-behavior>#</a></h1><p>Well I&rsquo;m not exactly sure but here is my assumption. The whole behavior depends on internal implementation of <strong>mod_uwsgi</strong> and <strong>mod_proxy_uwsgi</strong> module. To confirm this I switched back to use <strong>mod_proxy_uwsgi</strong> module and enabled <strong>mod_deflate</strong> and observed request response in <strong>Firebug</strong> network console and below is what I observed.</p><img src=/images/response-content-uwsgi-proxy.png class=align-center alt="Response with mod_proxy_uwsgi"><p>So response is still gziped but this time only response body was gziped and Content-Encoding field was set properly which makes browser to properly uncompress the response body and use it.</p><p>So it seems like there is a difference between mod_uwsgi and mod_proxy_uwsgi implementation. mod_uwsgi was sending the response along with response headers which was compressed by mod_deflate there by rendering browser helpless to interpret the response. But mod_proxy_uwsgi seems to be only sending the response content without response body and this content was later compressed by mod_deflate and proper response headers were set by apache before sending it to browser.</p><p>So now whose fault is this? Is it the bug in mod_uwsgi or, mod_deflate not being able to exclude response headers from compression? I&rsquo;ve no clue! If you have a clue and you want to share it with me, please consider writing to me over email. My details are available in <a href=http://copyninja.info/contact>Contacts</a></p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/python.html>Python</a></li><li><a href=https://copyninja.in/tags/apache2.html>Apache2</a></li><li><a href=https://copyninja.in/tags/mod_uwsgi.html>Mod_uwsgi</a></li><li><a href=https://copyninja.in/tags/mod_deflate.html>Mod_deflate</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/netbsd-on-qemu.html><span class=title>« Prev</span>
+<span>Installing and Configuring NetBSD on Qemu in Debian</span>
+</a><a class=next href=https://copyninja.in/blog/driving-in-bangalore.html><span class=title>Next »</span>
+<span>First experience of driving in Bangalore</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>

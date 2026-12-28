@@ -1,111 +1,16 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-          <link href="https://fonts.googleapis.com/css?family=Cantarell" rel="stylesheet">
-        <title> Tips for fuzzing network programs with AFL </title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-        <link href="https://copyninja.in/feeds/all.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Full Atom Feed" />
-        <link href="https://copyninja.in/feeds/{slug}.atom.xml" type="application/atom+xml" rel="alternate" title="Random Ramblings Categories Atom Feed" />
-        <link rel="stylesheet" type="text/css" href="/theme/css/pygments.css"/>
-        <link rel="stylesheet" type="text/css" href="/theme/css/default.css"/>
-
-
-
-    <meta name="tags" content="AFL" />
-    <meta name="tags" content="fuzzing" />
-    <meta name="tags" content="preeny" />
-    <meta name="tags" content="security" />
-</head>
-
-<body>
-    <div id="header" class="body">
-        <div id="navigation">
- | <a href="https://copyninja.in">Home</a> |           | <a href="https://copyninja.in/about">About</a> |
-          | <a href="https://copyninja.in/contact">Contact</a> |
-          | <a href="https://copyninja.in/categories.html">Categories</a> |
-          | <a href="https://copyninja.in/tags.html">Tags</a> |
-      </div>
-<h1><a href="https://copyninja.in/blog/afl-and-network-programs.html">Tips for fuzzing network programs with AFL</a></h1>
-  </div>
-  <div id="content">
-<section id="content" class="body">
-  <footer class="post-info">
-     <p> Posted on May 07, 2017
- By copyninja
- under security
-     </p>
-    </abbr>
-  </footer><!-- /.post-info -->
-  <div class="entry-content">
-    <p>Fuzzing is method of producing random malformed inputs for a software and
-observe the software behavior. If a software crashes then there is a bug and it
-can have security implications. Fuzzing has gained a lot of interest now a days,
-especially with automated tools like American Fuzzy Lop (AFL) which can easily
-help you to fuzz the program and record inputs which causes crash in the
-software.</p>
-<p>American Fuzzy Lop is a file based fuzzer which feeds input to program via
-standard input. Using it with network program like server's or clients is not
-possible in the original state. There is a <a class="reference external" href="https://github.com/jdbirdwell/afl">version</a> of AFL with patches to allow it fuzz
-network programs, but this patch is not merged upstream and I do not know if it
-ever makes into upstream or not. Also the above repository contains version 1.9
-which is older compared to currently released versions.</p>
-<p>There is another method for fuzzing network program using AFL with help of
-<em>LD_PRELOAD</em> tricks. <a class="reference external" href="https://github.com/zardus/preeny">preeny</a>  is a project
-which provides library which when used with LD_PRELOAD can desocket the network
-program and make it read from <em>stdin</em>.</p>
-<p>There is this best tutorial from <a class="reference external" href="https://lolware.net/2015/04/28/nginx-fuzzing.html">LoLWare</a> which talks about fuzzing
-Nginx with <em>preeny</em> and AFL. There is a best AFL workflow by <a class="reference external" href="https://foxglovesecurity.com/2016/03/15/fuzzing-workflows-a-fuzz-job-from-start-to-finish/">Foxglove Security</a>
-which gives start to finish details about how to use AFL and its companion tool
-to do fuzzing. So I'm not going to talk about any steps of fuzzing in this post
-instead I'm going to list down my observations on changes that needs to be done
-to get clean fuzzing with AFL and preeny.</p>
-<ol class="arabic simple">
-<li>desock.so provided by preeny works only with <em>read</em> and <em>write</em> (or rather
-other system call does not work with stdin) system calls and hence you need
-to make sure you replace any reference to <em>send</em>, <em>sendto</em>, <em>recv</em> and
-<em>recvfrom</em> with <em>read</em> and <em>write</em> system calls respectively. Without this
-change program will not read input provided by AFL on standard input.</li>
-<li>If your network program is using forking or threading model make sure to
-remove all those and make it plain simple program which receives request and
-sends out response. Basically you are testing the ability of program to
-handle malformed input so we need very minimum logic to make program do what
-it is supposed to do when AFL runs it.</li>
-<li>If you are using infinite loop like all normal programs replace the infinite
-loop with below mentioned AFL macro and use <em>afl-clang-fast</em> to compile it.
-This speeds up the testing as AFL will run the job <cite>n</cite> times before
-discarding the current fork and doing a fresh fork. After all fork is costly
-affair.</li>
-</ol>
-<div class="highlight"><pre><span></span><span class="k">while</span><span class="p">(</span><span class="n">__AFL_LOOP</span><span class="p">(</span><span class="mi">1000</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// Change 1000 with iteration count</span>
-<span class="w">             </span><span class="c1">// your logic here</span>
-<span class="p">}</span>
-</pre></div>
-<p>With above modification I could fuzz a server program talking binary protocol
-and another one talking textual protocol. In both case I used <em>Wireshark</em>
-capture to get the packet extract raw content and feed it as input to AFL.</p>
-<p>I was successful in finding crashes which are exploitable in case of textual
-protocol program than in binary protocol case. In case of binary protocol AFL
-could not easily find new paths which probably is because of bad inputs I
-provided. I will continue to do more experiment with binary protocol case and
-provide my findings as new updates here.</p>
-<p>If you have anything more to add do share with me :-). Happy fuzzing!.</p>
-
-  </div><!-- /.entry-content -->
-  <div id="footer">
-    <p>
-      <italic>Tagged as:
-      AFL, 
-      fuzzing, 
-      preeny, 
-      security, 
-      </italic>
-    </p>
-</section>
-  </div>
-  <hr/>
-  <div id="footer">    
-    Site Proudly powered by <a href="http://getpelican.com/">Pelican</a>
-  </div>
-</body>
-</html>
+<!doctype html><html lang=en dir=auto data-theme=auto><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="index, follow"><title>Tips for fuzzing network programs with AFL | Random Ramblings</title><meta name=description content="Post provide tips on how to successfully fuzz network programs with AFL (American Fuzzy Lop)"><meta name=author content="copyninja"><link rel=canonical href=https://copyninja.in/blog/afl-and-network-programs.html><link crossorigin=anonymous href=/assets/css/stylesheet.31d95e292b4805fd2eb500633d27f026f1d7fddb5636a3b934319871fcc9898e.css integrity="sha256-MdleKStIBf0utQBjPSfwJvHX/dtWNqO5NDGYcfzJiY4=" rel="preload stylesheet" as=style><link rel=icon href=https://copyninja.in/favicon.ico><link rel=icon type=image/png sizes=16x16 href=https://copyninja.in/favicon-16x16.png><link rel=icon type=image/png sizes=32x32 href=https://copyninja.in/favicon-32x32.png><link rel=apple-touch-icon href=https://copyninja.in/apple-touch-icon.png><meta name=theme-color content="#2e2e33"><link rel=alternate hreflang=en href=https://copyninja.in/blog/afl-and-network-programs.html><noscript><style>#theme-toggle,.top-link{display:none}</style><style>@media(prefers-color-scheme:dark){:root{--theme:rgb(29,30,32);--entry:rgb(46,46,51);--primary:rgb(218,218,219);--secondary:rgb(155,156,157);--tertiary:rgb(65,66,68);--content:rgb(196,196,197);--code-block-bg:rgb(46,46,51);--code-bg:rgb(55,56,62);--border:rgb(51,51,51);color-scheme:dark}.list{background:var(--theme)}.toc{background:var(--entry)}}</style></noscript><script>localStorage.getItem("pref-theme")==="dark"?document.querySelector("html").dataset.theme="dark":localStorage.getItem("pref-theme")==="light"?document.querySelector("html").dataset.theme="light":window.matchMedia("(prefers-color-scheme: dark)").matches?document.querySelector("html").dataset.theme="dark":document.querySelector("html").dataset.theme="light"</script><link href=https://copyninja.in/feeds/all.atom.xml type=application/atom+xml rel=alternate title="Random Ramblings Full Atom Feed"><link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel=stylesheet><meta property="og:url" content="https://copyninja.in/blog/afl-and-network-programs.html"><meta property="og:site_name" content="Random Ramblings"><meta property="og:title" content="Tips for fuzzing network programs with AFL"><meta property="og:description" content="Post provide tips on how to successfully fuzz network programs with AFL (American Fuzzy Lop)"><meta property="og:locale" content="en_us"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2017-05-07T15:00:00+05:30"><meta property="article:modified_time" content="2017-05-07T15:00:00+05:30"><meta property="article:tag" content="AFL"><meta property="article:tag" content="Fuzzing"><meta property="article:tag" content="Preeny"><meta property="article:tag" content="Security"><meta name=twitter:card content="summary"><meta name=twitter:title content="Tips for fuzzing network programs with AFL"><meta name=twitter:description content="Post provide tips on how to successfully fuzz network programs with AFL (American Fuzzy Lop)"><script type=application/ld+json>{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":5,"name":"Tips for fuzzing network programs with AFL","item":"https://copyninja.in/blog/afl-and-network-programs.html"}]}</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"Tips for fuzzing network programs with AFL","name":"Tips for fuzzing network programs with AFL","description":"Post provide tips on how to successfully fuzz network programs with AFL (American Fuzzy Lop)","keywords":["AFL","fuzzing","preeny","security"],"articleBody":"Fuzzing is method of producing random malformed inputs for a software and observe the software behavior. If a software crashes then there is a bug and it can have security implications. Fuzzing has gained a lot of interest now a days, especially with automated tools like American Fuzzy Lop (AFL) which can easily help you to fuzz the program and record inputs which causes crash in the software.\nAmerican Fuzzy Lop is a file based fuzzer which feeds input to program via standard input. Using it with network program like server’s or clients is not possible in the original state. There is a version of AFL with patches to allow it fuzz network programs, but this patch is not merged upstream and I do not know if it ever makes into upstream or not. Also the above repository contains version 1.9 which is older compared to currently released versions.\nThere is another method for fuzzing network program using AFL with help of LD_PRELOAD tricks. preeny is a project which provides library which when used with LD_PRELOAD can desocket the network program and make it read from stdin.\nThere is this best tutorial from LoLWare which talks about fuzzing Nginx with preeny and AFL. There is a best AFL workflow by Foxglove Security which gives start to finish details about how to use AFL and its companion tool to do fuzzing. So I’m not going to talk about any steps of fuzzing in this post instead I’m going to list down my observations on changes that needs to be done to get clean fuzzing with AFL and preeny.\ndesock.so provided by preeny works only with read and write (or rather other system call does not work with stdin) system calls and hence you need to make sure you replace any reference to send, sendto, recv and recvfrom with read and write system calls respectively. Without this change program will not read input provided by AFL on standard input. If your network program is using forking or threading model make sure to remove all those and make it plain simple program which receives request and sends out response. Basically you are testing the ability of program to handle malformed input so we need very minimum logic to make program do what it is supposed to do when AFL runs it. If you are using infinite loop like all normal programs replace the infinite loop with below mentioned AFL macro and use afl-clang-fast to compile it. This speeds up the testing as AFL will run the job n times before discarding the current fork and doing a fresh fork. After all fork is costly affair. while(__AFL_LOOP(1000)) { // Change 1000 with iteration count // your logic here } With above modification I could fuzz a server program talking binary protocol and another one talking textual protocol. In both case I used Wireshark capture to get the packet extract raw content and feed it as input to AFL.\nI was successful in finding crashes which are exploitable in case of textual protocol program than in binary protocol case. In case of binary protocol AFL could not easily find new paths which probably is because of bad inputs I provided. I will continue to do more experiment with binary protocol case and provide my findings as new updates here.\nIf you have anything more to add do share with me :-). Happy fuzzing!.\n","wordCount":"568","inLanguage":"en","datePublished":"2017-05-07T15:00:00+05:30","dateModified":"2017-05-07T15:00:00+05:30","author":{"@type":"Person","name":"copyninja"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://copyninja.in/blog/afl-and-network-programs.html"},"publisher":{"@type":"Organization","name":"Random Ramblings","logo":{"@type":"ImageObject","url":"https://copyninja.in/favicon.ico"}}}</script></head><body id=top><header class=header><nav class=header-nav><div class=logo><a href=https://copyninja.in/ accesskey=h title="Random Ramblings (Alt + H)">Random Ramblings</a><div class=logo-switches><button id=theme-toggle class=theme-toggle accesskey=t title="(Alt + T)" aria-label="Toggle theme">
+<svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+<svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button></div></div><ul id=menu class=menu><li><a href=https://copyninja.in/archives.html title=Archives><span>Archives</span></a></li><li><a href=https://copyninja.in/categories/ title=Categories><span>Categories</span></a></li><li><a href=https://copyninja.in/tags/ title=Tags><span>Tags</span></a></li><li><a href=https://copyninja.in/about.html title=About><span>About</span></a></li><li><a href=https://copyninja.in/contact.html title=Contact><span>Contact</span></a></li><li><a href=https://copyninja.in/search.html title="Search (Alt + /)" accesskey=/><span>Search</span></a></li></ul></nav></header><main class=main><article class=post-single><header class=post-header><nav class=breadcrumbs role=navigation aria-label=Breadcrumb><a href=/index.html>Home</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg>
+<a href=/posts/index.html>Posts</a>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right"><polyline points="9 18 15 12 9 6"/></svg></nav><h1 class="post-title entry-hint-parent">Tips for fuzzing network programs with AFL</h1><div class=post-meta><span title=2017-05-07T15:00:00+05:30>May 7, 2017</span>&nbsp;·&nbsp;<span>3 min</span>&nbsp;·&nbsp;<span>copyninja</span></div></header><div class="post-content md-content"><p>Fuzzing is method of producing random malformed inputs for a software and observe the software behavior. If a software crashes then there is a bug and it can have security implications. Fuzzing has gained a lot of interest now a days, especially with automated tools like American Fuzzy Lop (AFL) which can easily help you to fuzz the program and record inputs which causes crash in the software.</p><p>American Fuzzy Lop is a file based fuzzer which feeds input to program via standard input. Using it with network program like server&rsquo;s or clients is not possible in the original state. There is a <a href=https://github.com/jdbirdwell/afl>version</a> of AFL with patches to allow it fuzz network programs, but this patch is not merged upstream and I do not know if it ever makes into upstream or not. Also the above repository contains version 1.9 which is older compared to currently released versions.</p><p>There is another method for fuzzing network program using AFL with help of <em>LD_PRELOAD</em> tricks. <a href=https://github.com/zardus/preeny>preeny</a> is a project which provides library which when used with LD_PRELOAD can desocket the network program and make it read from <em>stdin</em>.</p><p>There is this best tutorial from <a href=https://lolware.net/2015/04/28/nginx-fuzzing.html>LoLWare</a> which talks about fuzzing Nginx with <em>preeny</em> and AFL. There is a best AFL workflow by <a href=https://foxglovesecurity.com/2016/03/15/fuzzing-workflows-a-fuzz-job-from-start-to-finish/>Foxglove Security</a> which gives start to finish details about how to use AFL and its companion tool to do fuzzing. So I&rsquo;m not going to talk about any steps of fuzzing in this post instead I&rsquo;m going to list down my observations on changes that needs to be done to get clean fuzzing with AFL and preeny.</p><ol><li>desock.so provided by preeny works only with <em>read</em> and <em>write</em> (or rather other system call does not work with stdin) system calls and hence you need to make sure you replace any reference to <em>send</em>, <em>sendto</em>, <em>recv</em> and <em>recvfrom</em> with <em>read</em> and <em>write</em> system calls respectively. Without this change program will not read input provided by AFL on standard input.</li><li>If your network program is using forking or threading model make sure to remove all those and make it plain simple program which receives request and sends out response. Basically you are testing the ability of program to handle malformed input so we need very minimum logic to make program do what it is supposed to do when AFL runs it.</li><li>If you are using infinite loop like all normal programs replace the infinite loop with below mentioned AFL macro and use <em>afl-clang-fast</em> to compile it. This speeds up the testing as AFL will run the job <span class=title-ref>n</span> times before discarding the current fork and doing a fresh fork. After all fork is costly affair.</li></ol><div class=highlight><pre tabindex=0 class=chroma><code class=language-c data-lang=c><span class=line><span class=cl><span class=k>while</span><span class=p>(</span><span class=nf>__AFL_LOOP</span><span class=p>(</span><span class=mi>1000</span><span class=p>))</span> <span class=p>{</span> <span class=c1>// Change 1000 with iteration count
+</span></span></span><span class=line><span class=cl>             <span class=c1>// your logic here
+</span></span></span><span class=line><span class=cl><span class=p>}</span>
+</span></span></code></pre></div><p>With above modification I could fuzz a server program talking binary protocol and another one talking textual protocol. In both case I used <em>Wireshark</em> capture to get the packet extract raw content and feed it as input to AFL.</p><p>I was successful in finding crashes which are exploitable in case of textual protocol program than in binary protocol case. In case of binary protocol AFL could not easily find new paths which probably is because of bad inputs I provided. I will continue to do more experiment with binary protocol case and provide my findings as new updates here.</p><p>If you have anything more to add do share with me :-). Happy fuzzing!.</p></div><footer class=post-footer><ul class=post-tags><li><a href=https://copyninja.in/tags/afl.html>AFL</a></li><li><a href=https://copyninja.in/tags/fuzzing.html>Fuzzing</a></li><li><a href=https://copyninja.in/tags/preeny.html>Preeny</a></li><li><a href=https://copyninja.in/tags/security.html>Security</a></li></ul><nav class=paginav><a class=prev href=https://copyninja.in/blog/shell-pipelines-rust.html><span class=title>« Prev</span>
+<span>Rust - Shell like Process pipelines using subprocess crate</span>
+</a><a class=next href=https://copyninja.in/blog/fun-with-html-encoding.html><span class=title>Next »</span>
+<span>Magic: Attach a HTML file to mail and get different on other side</span></a></nav></footer></article></main><footer class=footer><span>&copy; 2026 <a href=https://copyninja.in/>Random Ramblings</a></span> ·
+<span>Powered by
+<a href="https://gohugo.io/?utm_source=papermod" rel=noopener target=_blank>Hugo</a> &
+<a href=https://github.com/adityatelange/hugo-PaperMod/ rel=noopener target=_blank>PaperMod</a></span></footer><a href=#top id=top-link class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey=g><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+</a><script>let menu=document.getElementById("menu");if(menu){const e=localStorage.getItem("menu-scroll-position");e&&(menu.scrollLeft=parseInt(e,10));let t;menu.addEventListener("scroll",function(){clearTimeout(t),t=setTimeout(function(){localStorage.setItem("menu-scroll-position",menu.scrollLeft)},150)},{passive:!0})}document.querySelectorAll('a[href^="#"]').forEach(e=>{e.addEventListener("click",function(e){var n=this.getAttribute("href").substr(1);const t=document.querySelector(`[id='${decodeURIComponent(n)}']`);if(!t)return;e.preventDefault(),window.matchMedia("(prefers-reduced-motion: reduce)").matches?t.scrollIntoView():t.scrollIntoView({behavior:"smooth"}),t.tabIndex<0&&!t.hasAttribute("tabindex")&&t.setAttribute("tabindex","-1"),t.focus({preventScroll:!0}),n==="top"?history.replaceState(null,null," "):history.pushState(null,null,`#${n}`)})})</script><script>var toplink=document.getElementById("top-link"),scrollTicking=!1;window.addEventListener("scroll",function(){if(scrollTicking)return;scrollTicking=!0,requestAnimationFrame(function(){const e=window.innerHeight,t=document.body.scrollTop>e||document.documentElement.scrollTop>e;toplink.classList.toggle("hidden",!t),scrollTicking=!1})},{passive:!0})</script><script>document.getElementById("theme-toggle").addEventListener("click",()=>{const e=document.querySelector("html");e.dataset.theme==="dark"?(e.dataset.theme="light",localStorage.setItem("pref-theme","light")):(e.dataset.theme="dark",localStorage.setItem("pref-theme","dark"))})</script><script>document.querySelectorAll("pre > code").forEach(e=>{const n=e.parentNode.parentNode,t=document.createElement("button");t.classList.add("copy-code"),t.innerHTML="copy";function s(){t.innerHTML="copied!",setTimeout(()=>{t.innerHTML="copy"},2e3)}t.addEventListener("click",t=>{if("clipboard"in navigator){navigator.clipboard.writeText(e.textContent),s();return}const n=document.createRange();n.selectNodeContents(e);const o=window.getSelection();o.removeAllRanges(),o.addRange(n);try{document.execCommand("copy"),s()}catch{}o.removeRange(n)}),n.classList.contains("highlight")?n.appendChild(t):n.parentNode.firstChild==n||(e.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName=="TABLE"?e.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(t):e.parentNode.appendChild(t))})</script></body></html>
